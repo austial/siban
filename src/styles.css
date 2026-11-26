@@ -414,3 +414,63 @@ address { font-style: normal; font-size: 0.9rem; color: var(--ink); margin-top: 
   .interior-note { display: none; }
   .interior-plan { width: 60vw; bottom: 200px; right: 10px; }
 }
+
+/* ================= GIFT City 3D map ================= */
+.citymap { background: #0b1622; color: rgba(255,255,255,0.82); padding-bottom: clamp(40px, 6vw, 80px); }
+.citymap h2 { color: #fff; }
+.citymap .eyebrow { color: #7fd8f5; }
+.citymap .sub { color: rgba(255,255,255,0.7); max-width: 760px; }
+.citymap-head { margin-bottom: 24px; }
+kbd { display: inline-block; font-family: var(--font); font-size: 0.78em; font-weight: 600; padding: 1px 6px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.1); color: #fff; line-height: 1.5; }
+.citymap-frame { position: relative; height: min(82vh, 860px); min-height: 520px; margin: 0 clamp(0px, 2vw, 32px); border-radius: 18px; overflow: hidden; background: #1a2733; box-shadow: 0 20px 60px rgba(0,0,0,0.4); }
+.citymap-frame:fullscreen { margin: 0; border-radius: 0; height: 100vh; }
+.citymap-stage { position: absolute; inset: 0; outline: none; z-index: 0; }
+.citymap .xp-tooltip { z-index: 6; }
+.citymap .xp-tooltip span { display: block; }
+.citymap-stage.focused { box-shadow: inset 0 0 0 3px rgba(31,192,234,0.75); }
+.citymap-stage.space-pan canvas, .citymap-stage.panning canvas { cursor: grab !important; }
+.city-canvas, .city-canvas canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; touch-action: none; }
+.city-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.city-label { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 0.7rem; font-weight: 600; color: #10202e; background: rgba(255,255,255,0.88); padding: 2px 8px; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,0.18); }
+.city-label::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 1px; height: 5px; background: rgba(255,255,255,0.8); }
+.city-label i { font-style: normal; color: #b0532f; margin-left: 4px; }
+.city-label.is-approx { background: rgba(255,247,238,0.9); }
+.city-label.is-area { background: none; box-shadow: none; color: #fff; font-style: italic; font-weight: 600; font-size: 0.78rem; text-shadow: 0 1px 4px rgba(0,0,0,0.75); letter-spacing: 0.04em; }
+.city-label.is-area::after, .city-label.is-gate::after { display: none; }
+.city-label.k-water { color: #c8ecff; }
+.city-label.k-park { color: #d9f5c4; }
+.city-label.is-gate { background: #8a5a3c; color: #fff; }
+.city-label.is-siban { pointer-events: auto; cursor: pointer; display: grid; justify-items: center; gap: 2px; padding: 8px 14px 6px; border-radius: 12px; background: var(--grad); color: #fff; box-shadow: 0 8px 24px rgba(31,160,230,0.55); }
+.city-label.is-siban img { height: 20px; width: auto; }
+.city-label.is-siban span { font-size: 0.62rem; font-weight: 500; opacity: 0.9; }
+.city-label.is-siban::after { background: #fff; width: 2px; height: 10px; bottom: -10px; }
+.citymap-toolbar { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; z-index: 4; pointer-events: none; }
+.citymap-toolbar .seg { pointer-events: auto; background: rgba(0,13,25,0.7); border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; padding: 4px; backdrop-filter: blur(10px); display: flex; flex-wrap: wrap; }
+.citymap-toolbar button { border: 0; background: transparent; color: rgba(255,255,255,0.88); padding: 7px 11px; border-radius: 9px; font-size: 0.8rem; font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.citymap-toolbar button small { font-size: 0.62rem; opacity: 0.6; border: 1px solid rgba(255,255,255,0.3); border-radius: 4px; padding: 0 4px; }
+.citymap-toolbar button:hover { background: rgba(255,255,255,0.12); color: #fff; }
+.citymap-toolbar button[aria-pressed='true'] { background: var(--grad); color: #fff; }
+.citymap-kbd { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 4; font-size: 0.76rem; color: rgba(255,255,255,0.85); background: rgba(0,13,25,0.72); border: 1px solid rgba(255,255,255,0.14); padding: 7px 14px; border-radius: 999px; backdrop-filter: blur(8px); white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
+.citymap-kbd.on { border-color: rgba(31,192,234,0.7); }
+.citymap-help { position: absolute; right: 14px; top: 70px; z-index: 5; width: min(390px, calc(100% - 28px)); max-height: calc(100% - 140px); overflow-y: auto; background: rgba(255,255,255,0.97); color: var(--text); border-radius: 16px; padding: 20px 20px 14px; box-shadow: var(--shadow); }
+.citymap-help h3 { color: var(--ink); margin-bottom: 12px; }
+.citymap-help dl { display: grid; gap: 7px; margin: 0 0 10px; }
+.citymap-help dl div { display: grid; grid-template-columns: 140px 1fr; gap: 10px; font-size: 0.82rem; }
+.citymap-help dt { font-weight: 700; color: var(--ink); }
+.citymap-help dd { margin: 0; color: var(--muted); }
+.citymap-card { position: absolute; left: 14px; bottom: 64px; z-index: 5; width: min(320px, calc(100% - 28px)); background: #fff; color: var(--text); border-radius: 16px; padding: 18px 18px 16px; box-shadow: var(--shadow); }
+.citymap-card h3 { color: var(--ink); padding-right: 28px; margin-bottom: 4px; }
+.citymap-card p { margin: 0 0 8px; font-size: 0.86rem; }
+.citymap-card-logo { height: 30px; width: auto; margin-bottom: 8px; }
+.citymap-card.is-siban { border-top: 4px solid var(--cyan); }
+.citymap-attrib { position: absolute; right: 10px; bottom: 4px; z-index: 3; margin: 0; font-size: 0.6rem; color: rgba(255,255,255,0.55); max-width: 60%; text-align: right; }
+.citymap .xp-loading { z-index: 3; background: #1a2733; }
+@media (max-width: 900px) {
+  .citymap-frame { height: 78svh; margin: 0; border-radius: 0; }
+  .citymap-toolbar { top: 10px; left: 10px; right: 10px; }
+  .citymap-toolbar button { padding: 6px 8px; font-size: 0.72rem; }
+  .citymap-toolbar button small { display: none; }
+  .citymap-kbd { display: none; }
+  .citymap-help dl div { grid-template-columns: 1fr; gap: 0; }
+  .citymap-card { bottom: 14px; }
+}

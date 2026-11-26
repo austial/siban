@@ -5,6 +5,7 @@ import About from './components/About';
 import Residences from './components/Residences';
 import Amenities from './components/Amenities';
 import Gallery from './components/Gallery';
+import CityMapSection from './components/CityMapSection';
 import Location from './components/Location';
 import Team from './components/Team';
 import Contact from './components/Contact';
@@ -19,6 +20,7 @@ export default function App() {
       <Residences />
       <Amenities />
       <Gallery />
+      <CityMapSection />
       <Location />
       <Team />
       <Contact />

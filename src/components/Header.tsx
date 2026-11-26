@@ -8,6 +8,7 @@ const LINKS = [
   ['#residences', 'Residences'],
   ['#amenities', 'Sibanverse'],
   ['#gallery', 'Gallery'],
+  ['#giftcity', 'GIFT City 3D'],
   ['#location', 'Location'],
   ['#contact', 'Contact'],
 ];

@@ -170,6 +170,7 @@ export default function ExplorerSection() {
           <button onClick={toggleTour} className={touring ? 'on' : ''} title="Guided amenity tour">▶ Tour</button>
           <button onClick={toggleHotspots} aria-pressed={hotspots} title="Show amenity hotspots">✦ Amenities</button>
           <button onClick={toggleBasements} aria-pressed={basements} title="Show 4 basement levels">B1–B4</button>
+          <button onClick={() => document.getElementById('giftcity-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} title="See Siban in the GIFT City 3D map">🗺 City</button>
           <button onClick={fullscreen} title="Full screen">⤢</button>
         </div>
       </div>

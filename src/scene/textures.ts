@@ -287,3 +287,29 @@ export function trussTexture() {
   g.stroke();
   return tex(c, { srgb: true });
 }
+
+// Generic facade for the GIFT City map's surrounding buildings.
+// World-space UVs: one tile = 12 m wide × 14.4 m tall (4 floors of 3.6 m).
+export const CITY_TILE = { w: 12, h: 14.4 };
+export function cityFacadeTextures() {
+  const W = 384, H = 461;
+  const [c, g] = canvas(W, H);
+  const [e, ge] = canvas(W, H);
+  g.fillStyle = '#eceae6'; g.fillRect(0, 0, W, H);
+  ge.fillStyle = '#000'; ge.fillRect(0, 0, W, H);
+  const fh = H / 4, bw = W / 4;
+  for (let f = 0; f < 4; f++) {
+    const y0 = f * fh;
+    g.fillStyle = '#d9d6d0'; g.fillRect(0, y0, W, fh * 0.12);
+    for (let b = 0; b < 4; b++) {
+      const x0 = b * bw;
+      g.fillStyle = '#8fa4b4'; g.fillRect(x0 + bw * 0.08, y0 + fh * 0.22, bw * 0.84, fh * 0.6);
+      g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x0 + bw * 0.08, y0 + fh * 0.22, bw * 0.84, fh * 0.08);
+      if (rand() < 0.42) {
+        ge.fillStyle = `hsl(${34 + rand() * 12},85%,${52 + rand() * 18}%)`;
+        ge.fillRect(x0 + bw * 0.1, y0 + fh * 0.24, bw * 0.8, fh * 0.56);
+      }
+    }
+  }
+  return { map: tex(c), emissiveMap: tex(e) };
+}
