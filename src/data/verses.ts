@@ -2,7 +2,9 @@
 // hotspot: plan coords (x east, y south, metres) + height above ground.
 // view: camera offset (relative to hotspot) used by the fly-to / tour.
 
-export const VERSES = [
+import type { Verse } from './types';
+
+export const VERSES: Verse[] = [
   {
     id: 'clubverse',
     name: 'Clubverse',

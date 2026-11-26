@@ -2,7 +2,9 @@
 // Areas are in sq.m. as printed (BUP = built-up, RERA = RERA carpet).
 // rooms: [name, metric size]
 
-export const CATEGORY = {
+import type { Category, CategoryInfo, UnitType } from './types';
+
+export const CATEGORY: Record<Category, CategoryInfo> = {
   studio: { label: 'Studio', color: '#7cc8ea' },
   '1bhk': { label: '1 BHK', color: '#3a9bd9' },
   '2bhk': { label: '2 BHK', color: '#2b66b0' },
@@ -10,11 +12,17 @@ export const CATEGORY = {
   ph: { label: 'Penthouse', color: '#c26a3f' },
 };
 
-const t = (id, category, name, blocks, bup, rera, rooms, extra = {}) => ({
-  id, category, name, blocks, bup, rera, rooms, plan: `/img/units/${id}.webp`, ...extra,
-});
+const t = (
+  id: string,
+  category: Category,
+  name: string,
+  blocks: string,
+  bup: number,
+  rera: number,
+  rooms: [string, string][],
+): UnitType => ({ id, category, name, blocks, bup, rera, rooms, plan: `/img/units/${id}.webp` });
 
-export const UNIT_TYPES = Object.fromEntries([
+export const UNIT_TYPES: Record<string, UnitType> = Object.fromEntries([
   t('studio-1', 'studio', 'Studio Apartment · Type 1', 'C', 33.72, 29.93, [['Studio', '2.91 × 4.65 m'], ['Balcony', '2.91 × 1.05 m'], ['Kitchen / Dining', '4.20 × 2.17 m'], ['Toilet', '1.20 × 2.35 m'], ['Utility', '1.20 × 1.00 m']]),
   t('studio-2', 'studio', 'Studio Apartment · Type 2', 'B & D', 34.16, 30.98, [['Studio', '2.90 × 4.05 m'], ['Balcony', '2.90 × 1.05 m'], ['Kitchen / Dining', '4.20 × 2.77 m'], ['Toilet', '1.20 × 2.40 m'], ['Utility', '1.20 × 1.00 m']]),
   t('studio-3', 'studio', 'Studio Apartment · Type 3', 'A & E', 31.82, 28.46, [['Studio', '2.90 × 4.05 m'], ['Balcony', '2.90 × 1.05 m'], ['Kitchen / Dining', '4.20 × 2.17 m'], ['Toilet', '1.20 × 2.35 m'], ['Utility', '1.20 × 1.05 m']]),

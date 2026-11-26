@@ -367,3 +367,50 @@ address { font-style: normal; font-size: 0.9rem; color: var(--ink); margin-top: 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ================= interior walk-through ================= */
+.p-views { display: grid; gap: 10px; margin: 12px 0 16px; }
+.cube { font-size: 1.1em; }
+.type-modal-main { display: flex; flex-direction: column; gap: 12px; }
+.type-modal-img { position: relative; }
+.type-modal-img-cap { position: absolute; right: 10px; bottom: 10px; font-size: 0.7rem; background: rgba(0,13,25,0.75); color: #fff; padding: 3px 8px; border-radius: 6px; }
+.interior-cta { font-size: 0.95rem; }
+
+.interior { position: fixed; inset: 0; z-index: 130; background: #11161c; display: flex; flex-direction: column; }
+.interior-stage { position: absolute; inset: 0; }
+.interior-stage canvas { width: 100% !important; height: 100% !important; display: block; touch-action: none; cursor: grab; }
+.interior-stage canvas:active { cursor: grabbing; }
+.interior .xp-loading { background: #11161c; z-index: 2; }
+.interior-top { position: absolute; top: 0; left: 0; right: 0; z-index: 3; display: flex; justify-content: space-between; align-items: flex-start; padding: 16px clamp(14px, 3vw, 28px); background: linear-gradient(180deg, rgba(0,0,0,0.5), transparent); pointer-events: none; }
+.interior-title { display: flex; align-items: center; gap: 12px; pointer-events: auto; }
+.interior-title > div { display: grid; }
+.interior-title b { color: #fff; font-family: var(--display); font-size: 1.15rem; }
+.interior-title small { color: rgba(255,255,255,0.7); font-size: 0.78rem; }
+.interior-close { pointer-events: auto; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.14); color: #fff; font-size: 1.6rem; line-height: 1; }
+.interior-close:hover { background: rgba(255,255,255,0.26); }
+.interior-toolbar { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.interior-toolbar .seg { background: rgba(0,13,25,0.66); border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; padding: 4px; backdrop-filter: blur(10px); display: flex; }
+.interior-toolbar button { border: 0; background: transparent; color: rgba(255,255,255,0.85); padding: 8px 14px; border-radius: 9px; font-size: 0.82rem; font-weight: 600; }
+.interior-toolbar button:hover { background: rgba(255,255,255,0.12); color: #fff; }
+.interior-toolbar button.on { background: var(--grad); color: #fff; }
+.interior-rooms { position: absolute; left: 0; right: 0; bottom: 56px; z-index: 3; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding: 0 16px; }
+.interior-rooms button { border: 1px solid rgba(255,255,255,0.2); background: rgba(0,13,25,0.6); color: #fff; border-radius: 999px; padding: 6px 14px; font-size: 0.8rem; font-weight: 600; backdrop-filter: blur(6px); }
+.interior-rooms button:hover { background: var(--grad); border-color: transparent; }
+.interior-hint { position: absolute; left: 50%; transform: translateX(-50%); bottom: 22px; z-index: 3; color: rgba(255,255,255,0.72); font-size: 0.78rem; }
+.interior-joy { position: absolute; left: 26px; bottom: 90px; z-index: 4; width: 116px; height: 116px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); touch-action: none; display: none; }
+.interior-knob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgba(255,255,255,0.35); border: 1px solid rgba(255,255,255,0.5); }
+.interior-plan { position: absolute; right: 20px; bottom: 90px; z-index: 4; width: min(320px, 42vw); background: #fff; border-radius: 10px; padding: 6px; box-shadow: var(--shadow); }
+.interior-plan img { width: 100%; max-height: 50vh; object-fit: contain; }
+.interior-plan span { display: block; text-align: center; font-size: 0.72rem; color: var(--muted); padding: 2px 0; }
+.interior-note { position: absolute; right: 16px; top: 16px; z-index: 3; max-width: 230px; text-align: right; color: rgba(255,255,255,0.5); font-size: 0.68rem; margin: 0; pointer-events: none; }
+
+@media (hover: none) and (pointer: coarse) {
+  .interior-joy { display: block; }
+  .interior-hint { display: none; }
+}
+@media (max-width: 760px) {
+  .interior-toolbar { top: auto; bottom: 108px; }
+  .interior-rooms { bottom: 160px; max-height: 84px; overflow-x: auto; flex-wrap: nowrap; justify-content: flex-start; }
+  .interior-note { display: none; }
+  .interior-plan { width: 60vw; bottom: 200px; right: 10px; }
+}

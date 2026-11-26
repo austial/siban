@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildCampus, CX, CZ, W } from './campus.js';
+import { buildCampus, CX, CZ, W } from './campus';
 import {
   MASSES, BLOCKS, ROOF_Y, FLOOR_H, GROUND_H, PODIUM_H, BASEMENT_H, floorBase, floorHeight, floorFromHeight, unitAt, UNIT_INDEX,
-} from '../data/layout.js';
-import { VERSES } from '../data/verses.js';
+} from '../data/layout';
+import { VERSES } from '../data/verses';
 
 const OUT = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -385,8 +385,11 @@ export function createExplorer(container, hooks = {}) {
 
   const clock = new THREE.Clock();
   let pulse = 0;
+  let disposed = false;
+  let rafId = 0;
   function loop() {
-    requestAnimationFrame(loop);
+    if (disposed) return;
+    rafId = requestAnimationFrame(loop);
     const dt = Math.min(clock.getDelta(), 0.05);
     if (!visible) return;
     if (Math.abs(curOffset - panelOffset) > 0.5) {
@@ -428,6 +431,14 @@ export function createExplorer(container, hooks = {}) {
     setPanelOffset(px) { panelOffset = window.innerWidth > 900 ? px : 0; },
     setHotspotsVisible(v) { labelLayer.classList.toggle('hide-hotspots', !v); },
     resize,
+    dispose() {
+      disposed = true;
+      cancelAnimationFrame(rafId);
+      try { renderer.dispose(); } catch { /* noop */ }
+      try { renderer.forceContextLoss?.(); } catch { /* noop */ }
+      canvasWrap.remove();
+      labelLayer.remove();
+    },
     _debug: {
       camera, controls, renderer, scene, get anim() { return anim; },
       finish() {
@@ -437,3 +448,5 @@ export function createExplorer(container, hooks = {}) {
     },
   };
 }
+
+export type Explorer = ReturnType<typeof createExplorer>;

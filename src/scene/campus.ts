@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import {
   BLOCKS, MASSES, SLOTS, SITE, GROUND_H, PODIUM_H, FLOOR_H, ROOF_Y, BASEMENT_H,
   REFUGE_FLOORS, SKIP_FLOOR, EXT_BALCONY_FLOORS, RESIDENTIAL_FLOORS, floorBase,
-} from '../data/layout.js';
-import * as T from './textures.js';
+} from '../data/layout';
+import * as T from './textures';
 
 export const CX = SITE.center.x;
 export const CZ = SITE.center.y;
@@ -320,12 +320,19 @@ export function buildCampus(renderer) {
     }
   }
 
-  // ---------- "siban" crown signage ----------
+  // ---------- Siban brand logo on the crown (the real wordmark) ----------
   {
-    const st = T.signTexture('siban');
-    const sm = night(new THREE.MeshStandardMaterial({ map: st, transparent: true, emissive: 0xffffff, emissiveMap: st, emissiveIntensity: 0.15, roughness: 0.4 }), 1.6, 0.15);
+    const st = new THREE.TextureLoader().load('/img/logo-sign-white.png');
+    st.colorSpace = THREE.SRGBColorSpace;
+    st.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const sm = night(
+      new THREE.MeshStandardMaterial({ map: st, transparent: true, alphaTest: 0.25, emissive: 0xffffff, emissiveMap: st, emissiveIntensity: 0.18, roughness: 0.4, side: THREE.DoubleSide }),
+      1.8,
+      0.18,
+    );
+    const SW = 15, SH = SW * (502 / 1780); // keep the logo's aspect ratio
     const sign = (px, py, ry) => {
-      const p = new THREE.Mesh(new THREE.PlaneGeometry(15, 4.4), sm);
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), sm);
       p.position.copy(W(px, ROOF_Y - 1.2, py)); p.rotation.y = ry; root.add(p);
     };
     sign(27, BLOCKS.A.y[1] + 0.9, 0); // south face of A

@@ -4,7 +4,8 @@
 // NOTE: unit footprints and type-per-position are traced/inferred from the key
 // plans in the brochure and are indicative — verify against the master unit sheet.
 
-import { UNIT_TYPES } from './unitTypes.js';
+import { UNIT_TYPES } from './unitTypes';
+import type { Unit } from './types';
 
 // ---------- vertical levels ----------
 export const GROUND_H = 5.4; // retail, double height
@@ -177,8 +178,8 @@ function slotRect(block, slot) {
 
 const FACING = { N: 'North', S: 'South', E: 'East', W: 'West' };
 
-export const UNITS = [];
-export const UNIT_INDEX = new Map();
+export const UNITS: Unit[] = [];
+export const UNIT_INDEX = new Map<string, Unit>();
 
 for (const floor of RESIDENTIAL_FLOORS) {
   for (const [block, slots] of Object.entries(SLOTS)) {
