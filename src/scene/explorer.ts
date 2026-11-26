@@ -6,7 +6,8 @@ import { buildCampus, CX, CZ, W } from './campus';
 import {
   MASSES, BLOCKS, ROOF_Y, FLOOR_H, GROUND_H, PODIUM_H, BASEMENT_H, floorBase, floorHeight, floorFromHeight, unitAt, UNIT_INDEX,
 } from '../data/layout';
-import { VERSES } from '../data/verses';
+import { VERSES, TOUR } from '../data/verses';
+import { createKeyboardNav } from './keyboardNav';
 
 const OUT = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -18,7 +19,12 @@ export const PRESETS = {
   east: { pos: [330, 110, 0], target: [0, 55, 0] },
   west: { pos: [-330, 110, 0], target: [0, 55, 0] },
   top: { pos: [0, 430, 0.01], target: [0, 0, 0] },
+  // the real neighbourhood: Shram Marg, Sobha, the East Gate, the CBD skyline beyond
+  context: { pos: [560, 430, 820], target: [-260, 20, -40] },
 };
+
+// floor order used by PageUp / PageDown
+const FLOOR_ORDER = ['B4', 'B3', 'B2', 'B1', 'G', ...Array.from({ length: 35 }, (_, i) => i + 1), 'T'];
 
 export function createExplorer(container, hooks = {}) {
   const canvasWrap = document.createElement('div');
@@ -45,7 +51,7 @@ export function createExplorer(container, hooks = {}) {
   controls.enableDamping = true;
   controls.dampingFactor = 0.07;
   controls.minDistance = 25;
-  controls.maxDistance = 900;
+  controls.maxDistance = 2400;
   controls.maxPolarAngle = Math.PI * 0.495;
   controls.zoomToCursor = true;
   controls.screenSpacePanning = true;
@@ -69,7 +75,7 @@ export function createExplorer(container, hooks = {}) {
   dir.shadow.bias = -0.0003;
   dir.shadow.normalBias = 0.5;
   scene.add(dir, dir.target);
-  scene.fog = new THREE.Fog(0xcfd8de, 700, 3200);
+  scene.fog = new THREE.Fog(0xcfd8de, 1400, 7000);
 
   const campus = buildCampus(renderer);
   scene.add(campus.root);
@@ -165,6 +171,13 @@ export function createExplorer(container, hooks = {}) {
     for (const l of labels) {
       tmp.copy(l.pos).project(camera);
       if (tmp.z > 1 || tmp.x < -1.1 || tmp.x > 1.1 || tmp.y < -1.1 || tmp.y > 1.1) { l.el.style.display = 'none'; continue; }
+      if (l.ctx) {
+        const d = camera.position.distanceTo(l.pos);
+        if (d > l.range || basementsOn || !ctxOn) { l.el.style.display = 'none'; continue; }
+        l.el.style.opacity = String(Math.max(0.45, Math.min(1, 1.5 - d / l.range)));
+      }
+      const sy = ((1 - tmp.y) / 2) * h;
+      if (sy < 72) { l.el.style.display = 'none'; continue; } // keep clear of the site header
       l.el.style.display = '';
       if (l.el.classList.contains('xp-hotspot')) l.el.classList.toggle('far', camera.position.distanceTo(l.pos) > 300);
       l.el.style.transform = `translate(${((tmp.x + 1) / 2) * w}px, ${((1 - tmp.y) / 2) * h}px)`;
@@ -194,6 +207,7 @@ export function createExplorer(container, hooks = {}) {
     renderer.toneMappingExposure = dusk ? 0.95 : 0.62;
     scene.fog.color.set(dusk ? 0x5c6a86 : 0xcfdbe4);
     campus.setNight(dusk ? 1 : 0);
+    hooks.onTimeOfDay?.(m);
   }
   setTimeOfDay('day');
 
@@ -247,7 +261,7 @@ export function createExplorer(container, hooks = {}) {
     if (!down) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     down = null;
-    if (moved > 6) return;
+    if (moved > 6 || nav?.spaceHeld) return;
     const info = pick(e.clientX, e.clientY);
     if (!info) { hooks.onEmptyClick?.(); return; }
     if (info.unit) selectUnit(info.unit.id, { fly: false, source: '3d' });
@@ -355,11 +369,83 @@ export function createExplorer(container, hooks = {}) {
   function setBasements(on) {
     basementsOn = on;
     campus.setBasementMode(on);
-    labelLayer.classList.toggle('hide-hotspots', on);
+    labelLayer.classList.toggle('hide-hotspots', on || !hotspotsOn);
+    hooks.onBasements?.(on);
     controls.maxPolarAngle = on ? Math.PI * 0.62 : Math.PI * 0.495;
     if (on) flyTo(new THREE.Vector3(-105, 16, 118), new THREE.Vector3(0, -8, 8));
     else flyTo(new THREE.Vector3(...PRESETS.home.pos), new THREE.Vector3(...PRESETS.home.target));
   }
+
+  let hotspotsOn = true;
+  let ctxOn = true;
+  function setHotspotsVisible(v) {
+    hotspotsOn = v;
+    labelLayer.classList.toggle('hide-hotspots', !v || basementsOn);
+    hooks.onHotspots?.(v);
+  }
+
+  // ---------- keyboard navigation (shared with the GIFT City map) ----------
+  let lastView = 'home';
+  function setView2(name) { lastView = name; setView(name); }
+  function stepFloor(dir) {
+    let i = FLOOR_ORDER.indexOf(selectedFloor ?? 12);
+    if (i < 0) i = FLOOR_ORDER.indexOf(12);
+    i = Math.max(0, Math.min(FLOOR_ORDER.length - 1, i + dir));
+    const f = FLOOR_ORDER[i];
+    const isB = typeof f === 'string' && f.startsWith('B');
+    if (isB !== basementsOn) setBasements(isB);
+    selectFloor(f, { fly: true, source: 'key' });
+  }
+  const VIEW_KEYS = { Digit1: 'home', Digit2: 'north', Digit3: 'east', Digit4: 'south', Digit5: 'west', Digit6: 'top', Digit0: 'context' };
+  const nav = createKeyboardNav({
+    container,
+    dom: renderer.domElement,
+    camera,
+    controls,
+    bounds: { minX: -3000, maxX: 3000, minZ: -3000, maxZ: 3000 },
+    // tap Space: the building ↔ its real surroundings
+    onSpaceTap: () => setView2(lastView === 'context' ? 'home' : 'context'),
+    onSpaceHold: (held) => hooks.onSpace?.(held),
+    onFocusChange: (f) => hooks.onFocusChange?.(f),
+    onInteract: interact,
+    onKey: (code) => {
+      if (VIEW_KEYS[code]) { if (basementsOn) setBasements(false); setView2(VIEW_KEYS[code]); return true; }
+      if (code === 'PageUp' || code === 'BracketRight') { stepFloor(1); return true; }
+      if (code === 'PageDown' || code === 'BracketLeft') { stepFloor(-1); return true; }
+      if (code === 'KeyN') { setTimeOfDay(mode === 'day' ? 'dusk' : 'day'); return true; }
+      if (code === 'KeyB') {
+        const on = !basementsOn; setBasements(on);
+        if (on) selectFloor('B1', { source: 'key' }); else { clearSelection(); hooks.onPanelClose?.(); }
+        return true;
+      }
+      if (code === 'KeyL') { setHotspotsVisible(!hotspotsOn); return true; }
+      if (code === 'KeyC') { ctxOn = !ctxOn; hooks.onContextLabels?.(ctxOn); return true; }
+      if (code === 'KeyT') { if (tour) stopTour(); else { clearSelection(); hooks.onPanelClose?.(); if (basementsOn) setBasements(false); startTour(TOUR); } return true; }
+      if (code === 'KeyH' || code === 'Slash') { hooks.onHelp?.(); return true; }
+      if (code === 'Enter' && selected) { hooks.onEnterUnit?.(selected); return true; }
+      if (code === 'Backspace' || code === 'Delete') { clearSelection(); hooks.onPanelClose?.(); return true; }
+      return false;
+    },
+  });
+
+  // ---------- real surroundings (OpenStreetMap + brochure landmarks) ----------
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  fetch('/data/giftcity.json')
+    .then((r) => r.json())
+    .then((data) => {
+      if (disposed) return;
+      const sur = campus.attachSurroundings(data);
+      for (const l of sur.labels) {
+        const el = document.createElement('div');
+        el.className = `xp-ctx k-${l.kind}${l.approx ? ' is-approx' : ''}${l.kind === 'area' ? ` a-${l.sub}` : ''}`;
+        el.innerHTML = l.kind === 'bldg' ? `${esc(l.name)}${l.approx ? '<i>≈</i>' : ''}` : esc(l.name);
+        labelLayer.appendChild(el);
+        // nearby context only; the GIFT City map section covers the wider city
+        labels.push({ el, pos: l.pos, ctx: true, range: l.kind === 'area' ? 2600 : Math.min(l.range, 1500) });
+      }
+      hooks.onSurroundings?.();
+    })
+    .catch(() => { /* surroundings are optional */ });
 
   // ---------- resize / loop ----------
   let panelOffset = 0;
@@ -404,6 +490,7 @@ export function createExplorer(container, hooks = {}) {
       if (anim.t >= 1) anim = null;
     }
     if (autoRotateEnabled && !anim && !tour && !selected && performance.now() - lastInteract > 14000) controls.autoRotate = true;
+    nav.update(dt);
     controls.update();
     hooks.onFrame?.(controls.getAzimuthalAngle());
     if (pendingMove) {
@@ -423,17 +510,20 @@ export function createExplorer(container, hooks = {}) {
   loop();
 
   return {
-    selectUnit, selectFloor, clearSelection, flyToVerse, setView, startTour, stopTour, setTimeOfDay, setBasements,
+    selectUnit, selectFloor, clearSelection, flyToVerse, setView: setView2, startTour, stopTour, setTimeOfDay, setBasements,
     get mode() { return mode; },
     get basements() { return basementsOn; },
     get touring() { return !!tour; },
     setAutoRotate(v) { autoRotateEnabled = v; if (!v) controls.autoRotate = false; },
     setPanelOffset(px) { panelOffset = window.innerWidth > 900 ? px : 0; },
-    setHotspotsVisible(v) { labelLayer.classList.toggle('hide-hotspots', !v); },
+    setHotspotsVisible,
+    focus() { nav.focus(); },
+    get floor() { return selectedFloor; },
     resize,
     dispose() {
       disposed = true;
       cancelAnimationFrame(rafId);
+      nav.dispose();
       try { renderer.dispose(); } catch { /* noop */ }
       try { renderer.forceContextLoss?.(); } catch { /* noop */ }
       canvasWrap.remove();

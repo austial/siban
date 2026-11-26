@@ -270,6 +270,28 @@ for e in els:
             b['n'] = 'GIFT City Metro Station'; b['k'] = 'civic'; b['h'] = 14.0
         out['buildings'].append(b)
 
+# ---- unnamed buildings inside a named estate take the estate's name -------------
+def point_in(poly, x, y):
+    inside_ = False
+    for i in range(len(poly)):
+        x1, y1 = poly[i]; x2, y2 = poly[i - 1]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            inside_ = not inside_
+    return inside_
+
+
+estates = []
+for e in els:
+    t = e.get('tags', {})
+    if e['type'] == 'way' and t.get('name') and t.get('landuse') in ('residential', 'commercial', 'retail') and 'geometry' in e:
+        estates.append((t['name'], [xy(p) for p in e['geometry']]))
+for b in out['buildings']:
+    if b.get('n'): continue
+    c = centroid(b['p'])
+    for name, poly in estates:
+        if point_in(poly, *c):
+            b['n'] = name; b['estate'] = 1; break
+
 # ---- brochure landmarks → real coordinates (affine fit) -----------------------
 # brochure map pixel (x, y)  →  OSM-derived metres in the Siban frame
 def osm_named(name):

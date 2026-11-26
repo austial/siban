@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildSurroundings, type CityData } from '../scene/surroundings';
+import { createKeyboardNav } from '../scene/keyboardNav';
 import * as T from '../scene/textures';
 import { MASSES, GROUND_H, PODIUM_H, ROOF_Y, REFUGE_FLOORS, floorBase } from '../data/layout';
 
@@ -13,20 +14,7 @@ import { MASSES, GROUND_H, PODIUM_H, ROOF_Y, REFUGE_FLOORS, floorBase } from '..
 // Coordinates: metres, origin = centre of Siban's plot, x = east, z = south.
 // ---------------------------------------------------------------------------
 
-type XZ = [number, number];
-export interface CityData {
-  attribution: string;
-  origin: { lat: number; lon: number };
-  siban: { center: XZ; angle: number; plot: XZ[] };
-  buildings: { p: XZ[]; h: number; k: string; n?: string; dummy?: 1; src?: string }[];
-  roads: { p: XZ[]; w: number; c: string; n?: string }[];
-  water: XZ[][];
-  green: XZ[][];
-  plazas: XZ[][];
-  rail: { p: XZ[]; k: string }[];
-  labels: { n: string; x: number; z: number; k: string }[];
-  gates: { n: string; x: number; z: number }[];
-}
+export type { CityData };
 
 export interface BuildingInfo {
   name: string;
@@ -106,223 +94,17 @@ export function createCityMap(container: HTMLElement, data: CityData, hooks: Cit
   const track = <M extends { dispose(): void }>(m: M) => { disposables.push(m); return m; };
   const nightMats: { mat: THREE.MeshStandardMaterial; day: number; night: number }[] = [];
 
-  // ---------- helpers ----------
-  const shapeOf = (pts: XZ[]) => {
-    const s = new THREE.Shape();
-    pts.forEach(([x, z], i) => (i ? s.lineTo(x, -z) : s.moveTo(x, -z)));
-    return s;
-  };
-  function flatMesh(polys: XZ[][], mat: THREE.Material, y: number) {
-    const geos: THREE.BufferGeometry[] = [];
-    for (const p of polys) {
-      if (p.length < 3) continue;
-      const g = new THREE.ShapeGeometry(shapeOf(p));
-      g.rotateX(-Math.PI / 2);
-      g.deleteAttribute('uv');
-      geos.push(g);
-    }
-    if (!geos.length) return null;
-    const merged = track(mergeGeometries(geos)!);
-    geos.forEach((g) => g.dispose());
-    const m = new THREE.Mesh(merged, mat);
-    m.position.y = y;
-    m.receiveShadow = true;
-    scene.add(m);
-    return m;
-  }
-
-  // ---------- ground, water, green ----------
+  // ---------- ground + real surroundings (shared with the Siban explorer) ----------
   const groundTex = T.grassTexture();
   groundTex.repeat.set(260, 260);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), track(new THREE.MeshStandardMaterial({ map: groundTex, color: 0xd9d0ad, roughness: 1 })));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
-
-  const waterMat = track(new THREE.MeshStandardMaterial({ color: 0x4f9cc0, roughness: 0.45, metalness: 0, envMapIntensity: 0.4, emissive: 0x0b3b52, emissiveIntensity: 0.25 }));
-  flatMesh(data.water, waterMat, 0.25);
-  flatMesh(data.green, track(new THREE.MeshStandardMaterial({ color: 0x86ad63, roughness: 1 })), 0.3);
-  flatMesh(data.plazas, track(new THREE.MeshStandardMaterial({ color: 0xd9d3c6, roughness: 1 })), 0.2);
-
-  // ---------- roads ----------
-  function ribbon(pts: XZ[], w: number, pos: number[], idx: number[]) {
-    if (pts.length < 2) return;
-    const base = pos.length / 3;
-    for (let i = 0; i < pts.length; i++) {
-      const p = pts[i];
-      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
-      let dx = b[0] - a[0], dz = b[1] - a[1];
-      const L = Math.hypot(dx, dz) || 1;
-      dx /= L; dz /= L;
-      let nx = -dz, nz = dx;
-      // miter correction at joints
-      let scale = 1;
-      if (i > 0 && i < pts.length - 1) {
-        const d1x = p[0] - pts[i - 1][0], d1z = p[1] - pts[i - 1][1];
-        const l1 = Math.hypot(d1x, d1z) || 1;
-        const cos = (-d1z / l1) * nx + (d1x / l1) * nz;
-        scale = Math.min(2.2, 1 / Math.max(0.45, cos));
-      }
-      nx *= (w / 2) * scale; nz *= (w / 2) * scale;
-      pos.push(p[0] + nx, 0, p[1] + nz, p[0] - nx, 0, p[1] - nz);
-    }
-    for (let i = 0; i < pts.length - 1; i++) {
-      const k = base + i * 2;
-      idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
-    }
-  }
-  function roadMesh(filter: (c: string) => boolean, color: number, y: number, widthScale = 1) {
-    const pos: number[] = [], idx: number[] = [];
-    for (const r of data.roads) if (filter(r.c)) ribbon(r.p, r.w * widthScale, pos, idx);
-    const g = track(new THREE.BufferGeometry());
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    const m = new THREE.Mesh(g, track(new THREE.MeshStandardMaterial({ color, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1 })));
-    m.position.y = y;
-    m.receiveShadow = true;
-    scene.add(m);
-  }
-  const MAJOR = (c: string) => ['motorway', 'trunk', 'primary', 'secondary', 'tertiary'].includes(c);
-  roadMesh((c) => !MAJOR(c), 0x9a9b9c, 0.45);
-  roadMesh(MAJOR, 0xbdb8ad, 0.55, 1.18); // kerb / footpath edge
-  roadMesh(MAJOR, 0x4e5257, 0.62);
-  roadMesh(MAJOR, 0xe8e2c8, 0.68, 0.025); // centre line
-
-  // ---------- metro viaduct ----------
-  {
-    const pos: number[] = [], idx: number[] = [];
-    const piers: THREE.Vector3[] = [];
-    for (const r of data.rail) {
-      ribbon(r.p, 8.5, pos, idx);
-      for (let i = 0; i < r.p.length - 1; i++) {
-        const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1];
-        const L = Math.hypot(bx - ax, bz - az);
-        for (let t = 0; t < L; t += 32) piers.push(new THREE.Vector3(ax + ((bx - ax) * t) / L, 0, az + ((bz - az) * t) / L));
-      }
-    }
-    if (pos.length) {
-      const g = track(new THREE.BufferGeometry());
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      g.setIndex(idx);
-      g.computeVertexNormals();
-      const deck = new THREE.Mesh(g, track(new THREE.MeshStandardMaterial({ color: 0xcfcac0, roughness: 0.9, side: THREE.DoubleSide })));
-      deck.position.y = 10;
-      deck.castShadow = true;
-      scene.add(deck);
-      const stripe = deck.clone();
-      stripe.material = track(new THREE.MeshStandardMaterial({ color: 0x7b4fa8, roughness: 0.6, side: THREE.DoubleSide }));
-      stripe.scale.set(1, 1, 1);
-      stripe.position.y = 10.3;
-      // thin stripe: reuse geometry but squash via a narrower ribbon
-      const sp: number[] = [], si: number[] = [];
-      for (const r of data.rail) ribbon(r.p, 2.2, sp, si);
-      const sg = track(new THREE.BufferGeometry());
-      sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-      sg.setIndex(si);
-      sg.computeVertexNormals();
-      stripe.geometry = sg;
-      scene.add(stripe);
-      const pier = new THREE.InstancedMesh(track(new THREE.BoxGeometry(2.2, 10, 2.2)), track(new THREE.MeshStandardMaterial({ color: 0xbdb8ad, roughness: 0.9 })), piers.length);
-      const o = new THREE.Object3D();
-      piers.forEach((p, i) => { o.position.set(p.x, 5, p.z); o.updateMatrix(); pier.setMatrixAt(i, o.matrix); });
-      pier.castShadow = true;
-      scene.add(pier);
-    }
-  }
-
-  // ---------- buildings (merged; per-vertex building id for picking) ----------
-  const fac = T.cityFacadeTextures();
-  fac.map.repeat.set(1 / T.CITY_TILE.w, 1 / T.CITY_TILE.h);
-  fac.emissiveMap.repeat.set(1 / T.CITY_TILE.w, 1 / T.CITY_TILE.h);
-  const wallMat = track(new THREE.MeshStandardMaterial({ map: fac.map, vertexColors: true, roughness: 0.7, metalness: 0.05, emissive: 0xffffff, emissiveMap: fac.emissiveMap, emissiveIntensity: 0, envMapIntensity: 0.5 }));
-  nightMats.push({ mat: wallMat, day: 0, night: 0.9 });
-  const roofMat = track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, color: 0xd8d4cc }));
-
-  const caps: THREE.BufferGeometry[] = [];
-  const sides: THREE.BufferGeometry[] = [];
-  const colNamed = new THREE.Color(0xdbe7f3), colPlain = new THREE.Color(0xffffff), colDummy = new THREE.Color(0xf6e6d4);
-  const slice = (g: THREE.BufferGeometry, start: number, count: number, bid: number, col: THREE.Color) => {
-    const out = new THREE.BufferGeometry();
-    for (const name of ['position', 'normal', 'uv']) {
-      const a = g.getAttribute(name) as THREE.BufferAttribute;
-      out.setAttribute(name, new THREE.Float32BufferAttribute((a.array as Float32Array).slice(start * a.itemSize, (start + count) * a.itemSize), a.itemSize));
-    }
-    const c = new Float32Array(count * 3);
-    const id = new Float32Array(count);
-    for (let i = 0; i < count; i++) { c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b; id[i] = bid; }
-    out.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-    out.setAttribute('bid', new THREE.Float32BufferAttribute(id, 1));
-    return out;
-  };
-  data.buildings.forEach((b, i) => {
-    if (b.p.length < 3) return;
-    const g = new THREE.ExtrudeGeometry(shapeOf(b.p), { depth: b.h, bevelEnabled: false });
-    g.rotateX(-Math.PI / 2);
-    const col = b.dummy ? colDummy : b.n ? colNamed : colPlain;
-    for (const grp of g.groups) {
-      const part = slice(g, grp.start, grp.count, i, col);
-      (grp.materialIndex === 0 ? caps : sides).push(part);
-    }
-    g.dispose();
-  });
-  const capGeo = track(mergeGeometries(caps)!);
-  const sideGeo = track(mergeGeometries(sides)!);
-  caps.forEach((g) => g.dispose());
-  sides.forEach((g) => g.dispose());
-  const capMesh = new THREE.Mesh(capGeo, roofMat);
-  const sideMesh = new THREE.Mesh(sideGeo, wallMat);
-  for (const m of [capMesh, sideMesh]) { m.castShadow = true; m.receiveShadow = true; m.userData.buildings = true; scene.add(m); }
-
-  // ---------- trees along major roads ----------
-  {
-    const pts: [number, number, number][] = [];
-    let seed = 9;
-    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    for (const r of data.roads) {
-      if (!MAJOR(r.c)) continue;
-      for (let i = 0; i < r.p.length - 1; i++) {
-        const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1];
-        const L = Math.hypot(bx - ax, bz - az);
-        if (!L) continue;
-        const nx = -(bz - az) / L, nz = (bx - ax) / L;
-        for (let t = 8; t < L; t += 22) {
-          const cx = ax + ((bx - ax) * t) / L, cz = az + ((bz - az) * t) / L;
-          if (Math.hypot(cx, cz) > 3600) continue;
-          for (const s of [-1, 1]) {
-            const off = r.w / 2 + 4 + rnd() * 2;
-            const x = cx + nx * off * s, z = cz + nz * off * s;
-            if (Math.hypot(x, z) < 95) continue;
-            pts.push([x, z, 0.7 + rnd() * 0.6]);
-          }
-        }
-      }
-    }
-    const max = Math.min(pts.length, 6000);
-    const trunk = new THREE.InstancedMesh(track(new THREE.CylinderGeometry(0.25, 0.35, 1, 5)), track(new THREE.MeshStandardMaterial({ color: 0x5a4636 })), max);
-    const crown = new THREE.InstancedMesh(track(new THREE.IcosahedronGeometry(1, 0)), track(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true })), max);
-    const o = new THREE.Object3D();
-    const c = new THREE.Color();
-    for (let i = 0; i < max; i++) {
-      const [x, z, s] = pts[i];
-      o.position.set(x, 2 * s, z); o.scale.set(s, 4 * s, s); o.rotation.set(0, 0, 0); o.updateMatrix(); trunk.setMatrixAt(i, o.matrix);
-      o.position.set(x, 5.2 * s, z); o.scale.set(3.4 * s, 3 * s, 3.4 * s); o.rotation.set(0, s * 7, 0); o.updateMatrix(); crown.setMatrixAt(i, o.matrix);
-      c.setHSL(0.25 + (s % 0.07), 0.38, 0.3 + (s % 0.08)); crown.setColorAt(i, c);
-    }
-    crown.castShadow = true;
-    scene.add(trunk, crown);
-  }
-
-  // ---------- gates ----------
-  for (const gt of data.gates) {
-    const mat = track(new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.6 }));
-    for (const dx of [-9, 9]) {
-      const p = new THREE.Mesh(track(new THREE.BoxGeometry(2.2, 12, 2.2)), mat);
-      p.position.set(gt.x + dx, 6, gt.z); p.castShadow = true; scene.add(p);
-    }
-    const beam = new THREE.Mesh(track(new THREE.BoxGeometry(22, 2.4, 3)), mat);
-    beam.position.set(gt.x, 12.6, gt.z); beam.castShadow = true; scene.add(beam);
-  }
+  const sur = buildSurroundings(data);
+  scene.add(sur.group);
+  nightMats.push(...sur.nightMats);
+  const { sideMesh, capMesh } = sur;
 
   // ---------- Siban: detailed model on its plot ----------
   const siban = new THREE.Group();
@@ -440,15 +222,11 @@ export function createCityMap(container: HTMLElement, data: CityData, hooks: Cit
   const sibanLabel = addLabel('<img src="/img/logo-sign-white.png" alt="siban" /><span>Plot 46 K &amp; L · DTA</span>', 'is-siban', new THREE.Vector3(0, PARAPET_Y() + 14, 0), 'siban', 1e9);
   sibanLabel.addEventListener('click', () => hooks.onSiban?.());
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
-  data.buildings.forEach((b) => {
-    if (!b.n) return;
-    let cx = 0, cz = 0;
-    b.p.forEach(([x, z]) => { cx += x; cz += z; });
-    cx /= b.p.length; cz /= b.p.length;
-    addLabel(`${esc(b.n)}${b.dummy ? '<i>≈</i>' : ''}`, b.dummy ? 'is-approx' : '', new THREE.Vector3(cx, b.h + 6, cz), 'bldg', 700 + b.h * 14);
-  });
-  data.labels.forEach((l) => addLabel(esc(l.n), `is-area k-${l.k}`, new THREE.Vector3(l.x, 4, l.z), 'area', 5200));
-  data.gates.forEach((g) => addLabel(esc(g.n), 'is-gate', new THREE.Vector3(g.x, 18, g.z), 'gate', 2600));
+  for (const l of sur.labels) {
+    if (l.kind === 'bldg') addLabel(`${esc(l.name)}${l.approx ? '<i>≈</i>' : ''}`, l.approx ? 'is-approx' : '', l.pos, 'bldg', l.range);
+    else if (l.kind === 'area') addLabel(esc(l.name), `is-area k-${l.sub}`, l.pos, 'area', l.range);
+    else addLabel(esc(l.name), 'is-gate', l.pos, 'gate', l.range);
+  }
   function PARAPET_Y() { return ROOF_Y + 2.6; }
 
   let labelsOn = true;
@@ -553,33 +331,36 @@ export function createCityMap(container: HTMLElement, data: CityData, hooks: Cit
 
   // ---------- pointer & keyboard ----------
   const dom = renderer.domElement;
-  container.tabIndex = 0;
   let down: { x: number; y: number } | null = null;
   let pendingHover: PointerEvent | null = null;
-  const keys = new Set<string>();
-  let space = { held: false, t: 0, dragged: false };
-
-  const setSpace = (held: boolean) => {
-    space.held = held;
-    controls.mouseButtons.LEFT = held ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
-    container.classList.toggle('space-pan', held);
-    hooks.onSpace?.(held);
-  };
   const interrupt = () => { anim = null; };
+  const PRESET_KEYS: Record<string, CityPreset> = { Digit1: 'siban', Digit2: 'tapas', Digit3: 'cbd', Digit4: 'river', Digit5: 'eastgate', Digit0: 'overview' };
+  const nav = createKeyboardNav({
+    container, dom, camera, controls,
+    bounds: { minX: -5000, maxX: 3500, minZ: -4000, maxZ: 4000 },
+    // a quick tap on Space toggles between Siban and the whole-city overview
+    onSpaceTap: () => goto(current === 'siban' ? 'overview' : 'siban'),
+    onSpaceHold: (held) => hooks.onSpace?.(held),
+    onFocusChange: (f) => hooks.onFocusChange?.(f),
+    onInteract: interrupt,
+    onKey: (code) => {
+      if (PRESET_KEYS[code]) { goto(PRESET_KEYS[code]); return true; }
+      if (code === 'KeyL') { setLabels(!labelsOn); return true; }
+      if (code === 'KeyN') { setTimeOfDay(mode === 'day' ? 'dusk' : 'day'); return true; }
+      if (code === 'KeyH' || code === 'Slash') { hooks.onHelp?.(); return true; }
+      if (code === 'Enter' && current === 'siban') { hooks.onSiban?.(); return true; }
+      return false;
+    },
+  });
 
-  const onPointerDown = (e: PointerEvent) => { container.focus({ preventScroll: true }); down = { x: e.clientX, y: e.clientY }; interrupt(); };
-  const onPointerMove = (e: PointerEvent) => {
-    pendingHover = e;
-    if (down && space.held && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 3) space.dragged = true;
-  };
+  const onPointerDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY }; interrupt(); };
+  const onPointerMove = (e: PointerEvent) => { pendingHover = e; };
   const onPointerUp = (e: PointerEvent) => {
     if (!down) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     down = null;
-    if (moved > 6 || space.held) return;
-    const info = pick(e.clientX, e.clientY);
-    if (info?.siban) { hooks.onSelect?.(info); return; }
-    hooks.onSelect?.(info);
+    if (moved > 6 || nav.spaceHeld) return;
+    hooks.onSelect?.(pick(e.clientX, e.clientY));
   };
   const onLeave = () => { pendingHover = null; hooks.onHover?.(null); };
   dom.addEventListener('pointerdown', onPointerDown);
@@ -588,77 +369,7 @@ export function createCityMap(container: HTMLElement, data: CityData, hooks: Cit
   dom.addEventListener('pointerleave', onLeave);
   dom.addEventListener('wheel', interrupt, { passive: true });
 
-  const PRESET_KEYS: Record<string, CityPreset> = { Digit1: 'siban', Digit2: 'tapas', Digit3: 'cbd', Digit4: 'river', Digit5: 'eastgate', Digit0: 'overview' };
-  const MOVE_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyZ', 'KeyX', 'Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract', 'ShiftLeft', 'ShiftRight']);
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.code === 'Space') {
-      e.preventDefault();
-      if (!e.repeat) { space = { held: true, t: performance.now(), dragged: false }; setSpace(true); }
-      return;
-    }
-    if (MOVE_CODES.has(e.code)) { e.preventDefault(); keys.add(e.code); interrupt(); return; }
-    if (PRESET_KEYS[e.code]) { e.preventDefault(); goto(PRESET_KEYS[e.code]); return; }
-    if (e.code === 'KeyL') { e.preventDefault(); setLabels(!labelsOn); return; }
-    if (e.code === 'KeyN') { e.preventDefault(); setTimeOfDay(mode === 'day' ? 'dusk' : 'day'); return; }
-    if (e.code === 'KeyH' || e.code === 'Slash') { e.preventDefault(); hooks.onHelp?.(); return; }
-    if (e.code === 'Enter' && current === 'siban') { e.preventDefault(); hooks.onSiban?.(); return; }
-    if (e.code === 'Escape') { container.blur(); }
-  };
-  const onKeyUp = (e: KeyboardEvent) => {
-    if (e.code === 'Space') {
-      e.preventDefault();
-      const quick = performance.now() - space.t < 280 && !space.dragged;
-      setSpace(false);
-      // a quick tap on Space toggles between Siban and the whole-city overview
-      if (quick) goto(current === 'siban' ? 'overview' : 'siban');
-      return;
-    }
-    keys.delete(e.code);
-  };
-  const onFocus = () => { container.classList.add('focused'); hooks.onFocusChange?.(true); };
-  const onBlur = () => { keys.clear(); if (space.held) setSpace(false); container.classList.remove('focused'); hooks.onFocusChange?.(false); };
-  container.addEventListener('keydown', onKeyDown);
-  container.addEventListener('keyup', onKeyUp);
-  container.addEventListener('focus', onFocus);
-  container.addEventListener('blur', onBlur);
-
   function setLabels(on: boolean) { labelsOn = on; hooks.onLabels?.(on); }
-
-  const sph = new THREE.Spherical();
-  const off = new THREE.Vector3();
-  const fwd = new THREE.Vector3();
-  const right = new THREE.Vector3();
-  function keyboardMove(dt: number) {
-    if (!keys.size) return;
-    const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 2.6 : 1;
-    off.copy(camera.position).sub(controls.target);
-    const dist = off.length();
-    camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
-    right.crossVectors(fwd, camera.up).normalize();
-    const step = Math.max(30, dist) * 0.9 * dt * fast;
-    const mv = new THREE.Vector3();
-    if (keys.has('KeyW') || keys.has('ArrowUp')) mv.addScaledVector(fwd, step);
-    if (keys.has('KeyS') || keys.has('ArrowDown')) mv.addScaledVector(fwd, -step);
-    if (keys.has('KeyD') || keys.has('ArrowRight')) mv.addScaledVector(right, step);
-    if (keys.has('KeyA') || keys.has('ArrowLeft')) mv.addScaledVector(right, -step);
-    controls.target.add(mv);
-    controls.target.x = THREE.MathUtils.clamp(controls.target.x, -5000, 3500);
-    controls.target.z = THREE.MathUtils.clamp(controls.target.z, -4000, 4000);
-    sph.setFromVector3(off);
-    if (keys.has('KeyQ')) sph.theta += 1.3 * dt * fast;
-    if (keys.has('KeyE')) sph.theta -= 1.3 * dt * fast;
-    if (keys.has('KeyR')) sph.phi -= 0.8 * dt;
-    if (keys.has('KeyF')) sph.phi += 0.8 * dt;
-    const zIn = keys.has('KeyZ') || keys.has('Equal') || keys.has('NumpadAdd');
-    const zOut = keys.has('KeyX') || keys.has('Minus') || keys.has('NumpadSubtract');
-    if (zIn) sph.radius *= 1 - 1.4 * dt * fast;
-    if (zOut) sph.radius *= 1 + 1.4 * dt * fast;
-    sph.phi = THREE.MathUtils.clamp(sph.phi, 0.12, controls.maxPolarAngle);
-    sph.radius = THREE.MathUtils.clamp(sph.radius, controls.minDistance, controls.maxDistance);
-    off.setFromSpherical(sph);
-    camera.position.copy(controls.target).add(off);
-  }
 
   // ---------- resize / loop ----------
   function resize() {
@@ -689,12 +400,13 @@ export function createCityMap(container: HTMLElement, data: CityData, hooks: Cit
       controls.target.lerpVectors(anim.t0, anim.t1, k);
       if (anim.t >= 1) anim = null;
     }
-    keyboardMove(dt);
+    nav.update(dt);
+    sur.update(dt);
     controls.update();
     if (pendingHover && !down) {
       const e = pendingHover; pendingHover = null;
       const info = pick(e.clientX, e.clientY);
-      dom.style.cursor = space.held ? 'grab' : info ? 'pointer' : '';
+      dom.style.cursor = nav.spaceHeld ? 'grab' : info ? 'pointer' : '';
       hooks.onHover?.(info);
     }
     pulse += dt;
@@ -712,7 +424,7 @@ export function createCityMap(container: HTMLElement, data: CityData, hooks: Cit
     setLabels,
     get mode() { return mode; },
     get labels() { return labelsOn; },
-    focus() { container.focus({ preventScroll: true }); },
+    focus() { nav.focus(); },
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
@@ -721,10 +433,8 @@ export function createCityMap(container: HTMLElement, data: CityData, hooks: Cit
       dom.removeEventListener('pointermove', onPointerMove);
       dom.removeEventListener('pointerup', onPointerUp);
       dom.removeEventListener('pointerleave', onLeave);
-      container.removeEventListener('keydown', onKeyDown);
-      container.removeEventListener('keyup', onKeyUp);
-      container.removeEventListener('focus', onFocus);
-      container.removeEventListener('blur', onBlur);
+      nav.dispose();
+      sur.dispose();
       controls.dispose();
       disposables.forEach((d) => d.dispose());
       pmrem.dispose();

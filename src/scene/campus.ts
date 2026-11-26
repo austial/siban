@@ -4,6 +4,7 @@ import {
   REFUGE_FLOORS, SKIP_FLOOR, EXT_BALCONY_FLOORS, RESIDENTIAL_FLOORS, floorBase,
 } from '../data/layout';
 import * as T from './textures';
+import { buildSurroundings } from './surroundings';
 
 export const CX = SITE.center.x;
 export const CZ = SITE.center.y;
@@ -431,50 +432,34 @@ export function buildCampus(renderer) {
     }
   }
 
-  // ---------- site & surroundings ----------
-  const grass = new THREE.MeshStandardMaterial({ map: setRepeat(T.grassTexture(), 120, 120), roughness: 1 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), grass);
+  // ---------- site: the actual plot (Plot 46 K & L) ----------
+  // The plot outline comes from OpenStreetMap; in this (plan-aligned) frame it is
+  // ≈ 85.6 m × 131.4 m centred on the building. Plan x = PX0 … PX1, y = PY0 … PY1.
+  const PX0 = CX - 42.8, PX1 = CX + 42.8, PY0 = CZ - 65.7, PY1 = CZ + 65.7;
+  const groundTex = T.grassTexture();
+  groundTex.repeat.set(260, 260);
+  const grass = new THREE.MeshStandardMaterial({ map: groundTex, color: 0xd9d0ad, roughness: 1 });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), grass);
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.05; ground.receiveShadow = true;
   ground.userData.kind = 'ground';
   site(ground);
 
-  const sitePave = new THREE.MeshStandardMaterial({ map: setRepeat(T.pavingTexture('#cfc7b8', '#b9b0a0', 256, 4), 18, 40), roughness: 0.95 });
-  footprintSurface.push(site(flat(sitePave, [-8, 56], [-6, 150], 0.01)));
-  // landscape strips with planters around the plot
-  site(flat(greenMat, [-8, -3.5], [-6, 150], 0.03));
-  site(flat(greenMat, [-8, 56], [146, 150], 0.03));
-  site(flat(greenMat, [-8, 56], [-6, -2.5], 0.03));
-
-  const roads = [];
-  const road = (x, y, lanes, along, median = false) => {
-    const tex = T.roadTexture(lanes, { median });
-    const len = along === 'y' ? y[1] - y[0] : x[1] - x[0];
-    const t = tex.clone(); t.needsUpdate = true;
-    t.repeat.set(1, len / 12);
-    const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92 });
-    const p = flat(m, x, y, 0.02);
-    if (along === 'x') {
-      // rotate texture so lanes run along x
-      t.rotation = Math.PI / 2; t.center.set(0.5, 0.5); t.repeat.set(1, len / 12);
-    }
-    site(p); roads.push({ x, y, along, lanes });
-    return p;
-  };
-  // West: 18 m main road
-  road([-27, -9], [-400, 520], 4, 'y', true);
-  site(flat(pavingMat, [-9, -8], [-400, 520], 0.035));
-  // East: internal driveway
-  road([56, 66], [-60, 210], 2, 'y');
-  // South: service road + 100 m main road
-  road([-400, 520], [151, 159], 2, 'x');
-  site(flat(greenMat, [-400, 520], [159, 170], 0.03));
-  road([-400, 520], [170, 198], 8, 'x', true);
-  site(flat(greenMat, [-400, 520], [198, 208], 0.03));
-  road([-400, 520], [208, 216], 2, 'x');
-  // North: service road + 42 m DP road
-  road([-400, 520], [-16, -8], 2, 'x');
-  site(flat(greenMat, [-400, 520], [-28, -16], 0.03));
-  road([-400, 520], [-58, -28], 6, 'x', true);
+  const sitePave = new THREE.MeshStandardMaterial({ map: setRepeat(T.pavingTexture('#cfc7b8', '#b9b0a0', 256, 4), 22, 36), roughness: 0.95 });
+  footprintSurface.push(site(flat(sitePave, [PX0, PX1], [Math.min(PY0, 0.5), Math.max(PY1, 143.5)], 0.05)));
+  // landscaped edges along the west and east boundaries
+  footprintSurface.push(site(flat(greenMat, [PX0, PX0 + 5], [PY0, PY1], 0.08)));
+  footprintSurface.push(site(flat(greenMat, [PX1 - 2.6, PX1], [PY0, PY1], 0.08)));
+  {
+    const hedge = new THREE.MeshStandardMaterial({ color: 0x4a6a3a, roughness: 1 });
+    footprintSurface.push(site(planBox(hedge, [PX0 + 0.2, PX0 + 1.2], [PY0, PY1], 0, 1.3)));
+    footprintSurface.push(site(planBox(hedge, [PX1 - 1.2, PX1 - 0.2], [PY0, PY1], 0, 1.3)));
+  }
+  // internal 18 m driveway along the east side (from the site plan)
+  {
+    const t = T.roadTexture(2);
+    t.repeat.set(1, 142 / 12);
+    footprintSurface.push(site(flat(new THREE.MeshStandardMaterial({ map: t, roughness: 0.92 }), [56, 66], [0.5, 143.5], 0.09)));
+  }
 
   // basement ramps (east side)
   for (const ry of [[44, 52], [112, 120]]) {
@@ -488,30 +473,18 @@ export function buildCampus(renderer) {
     for (const py of [ly - 3.8, ly + 3.6]) add(planBox(charcoal, [56.2, 56.4], [py, py + 0.2], 0, 4.2));
   }
 
-  // ---------- trees (instanced) ----------
+  // ---------- trees inside the plot + podium deck planting ----------
   {
     const trees = [];
     const palms = [];
     const r = mulberry(11);
-    for (let y = -40; y < 300; y += 9) { if (y < -8 || y > 150 || (y % 18) === 5) trees.push([-5.5, y]); trees.push([-30 + (r() - 0.5), y + 4]); }
-    for (let x = -60; x < 140; x += 10) { trees.push([x, 164 + (r() - 0.5) * 3]); trees.push([x + 5, 203 + (r() - 0.5) * 2]); trees.push([x, -22 + (r() - 0.5) * 3]); }
-    for (let y = -4; y < 150; y += 11) trees.push([68.5, y]);
-    for (let x = -6; x < 55; x += 8) { trees.push([x, 148]); trees.push([x + 3, -4.2]); }
+    for (let y = PY0 + 4; y < PY1 - 2; y += 9) trees.push([PX0 + 3.2, y]);
+    for (let y = PY0 + 6; y < PY1 - 2; y += 11) trees.push([PX1 - 1.4 + (r() - 0.5) * 0.4, y]);
     // podium deck palms & trees
     for (let y = 24; y < 60; y += 7) palms.push([32.6, y, L1]);
     for (let x = 6; x < 33; x += 6.5) palms.push([x, 99.3, L1]);
     for (let i = 0; i < 9; i++) trees.push([5 + r() * 27, 110 + r() * 12, L1]);
     for (const p of [[3, 64.5], [3, 79.5], [33, 62.3], [33, 81.8], [4, 22.5], [4, 60]]) palms.push([p[0], p[1], L1]);
-    // neighbouring land
-    for (let i = 0; i < 140; i++) {
-      const x = 75 + r() * 300, y = -40 + r() * 190;
-      trees.push([x, y]);
-    }
-    for (let i = 0; i < 160; i++) {
-      const x = -320 + r() * 280, y = -120 + r() * 380;
-      if (x > -40) continue;
-      trees.push([x, y]);
-    }
     const trunkGeo = new THREE.CylinderGeometry(0.18, 0.26, 1, 6);
     const crownGeo = new THREE.IcosahedronGeometry(1, 1);
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a4636, roughness: 1 });
@@ -542,17 +515,16 @@ export function buildCampus(renderer) {
     };
     const deckRound = trees.filter((t) => t[2] != null);
     const siteRound = trees.filter((t) => t[2] == null);
-    footprintSurface.push(site(...plant(siteRound, [])));
-    footprintSurface.push(root.children[root.children.length - 1]);
+    const sitePlants = plant(siteRound, []);
+    site(...sitePlants);
+    footprintSurface.push(...sitePlants);
     root.add(...plant(deckRound, palms));
   }
 
-  // ---------- street lights ----------
+  // ---------- driveway street lights ----------
   {
     const pts = [];
-    for (let y = -100; y < 300; y += 28) pts.push([-8.6, y], [-27.4, y]);
-    for (let x = -100; x < 200; x += 28) pts.push([x, 168.6], [x, 199.4], [x, -15.5], [x, -28.5]);
-    for (let y = -6; y < 150; y += 20) pts.push([55.6, y]);
+    for (let y = 4; y < 143; y += 20) pts.push([55.6, y]);
     const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.12, 9, 6), charcoal, pts.length);
     const lampMat = night(new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xffd28a, emissiveIntensity: 0 }), 3.0, 0);
     const lamp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.35, 8, 6), lampMat, pts.length);
@@ -563,56 +535,6 @@ export function buildCampus(renderer) {
     });
     site(pole, lamp);
     footprintSurface.push(pole, lamp);
-  }
-
-  // ---------- context: GIFT City skyline ----------
-  {
-    const ctx = [];
-    const r = mulberry(5);
-    for (let i = 0; i < 28; i++) {
-      const ang = Math.PI * (0.55 + r() * 0.9); // west & south-west
-      const dist = 420 + r() * 900;
-      ctx.push({ x: Math.cos(ang) * dist, z: Math.sin(ang) * dist * 0.8 + 60, w: 22 + r() * 30, d: 22 + r() * 30, h: 35 + r() * (i < 4 ? 120 : 70) });
-    }
-    ctx.push({ x: -820, z: -60, w: 40, d: 40, h: 120 }, { x: -760, z: -60, w: 40, d: 40, h: 120 });
-    const glassT = T.facadeTextures();
-    const m = night(new THREE.MeshStandardMaterial({ color: 0x9fb4c4, roughness: 0.35, metalness: 0.5, emissive: 0xffffff, emissiveMap: glassT.emissiveMap, emissiveIntensity: 0 }), 0.6);
-    for (const c of ctx) {
-      const geo = uvBox(c.w, c.h, c.d, 12, 12.6, 0, 0);
-      const b = new THREE.Mesh(geo, m);
-      b.position.set(c.x, c.h / 2, c.z);
-      b.castShadow = false; b.receiveShadow = false;
-      site(b);
-    }
-  }
-
-  // ---------- cars ----------
-  {
-    const lanes = [
-      { axis: 'z', x: -24.5, dir: 1 }, { axis: 'z', x: -20.5, dir: 1 }, { axis: 'z', x: -15.5, dir: -1 }, { axis: 'z', x: -11.5, dir: -1 },
-      { axis: 'x', z: 173.5, dir: 1 }, { axis: 'x', z: 180, dir: 1 }, { axis: 'x', z: 188, dir: -1 }, { axis: 'x', z: 194.5, dir: -1 },
-      { axis: 'x', z: -54, dir: -1 }, { axis: 'x', z: -47, dir: -1 }, { axis: 'x', z: -39, dir: 1 }, { axis: 'x', z: -32, dir: 1 },
-    ];
-    const r = mulberry(3);
-    const cars = [];
-    for (const l of lanes) for (let k = 0; k < 5; k++) cars.push({ ...l, t: r() * 900, speed: 9 + r() * 7 });
-    const body = new THREE.InstancedMesh(new THREE.BoxGeometry(1.9, 1.4, 4.4), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.6 }), cars.length);
-    const palette = [0xf5f5f5, 0x1c1f24, 0x8a9199, 0xb23a2e, 0x2f5f9e, 0xd9d4c7, 0x3d4a3c];
-    const col = new THREE.Color();
-    cars.forEach((c, i) => { col.setHex(palette[Math.floor(r() * palette.length)]); body.setColorAt(i, col); });
-    body.castShadow = true;
-    site(body);
-    const o = new THREE.Object3D();
-    animated.push((dt) => {
-      cars.forEach((c, i) => {
-        c.t = (c.t + c.speed * dt) % 900;
-        const s = c.dir > 0 ? -450 + c.t : 450 - c.t;
-        if (c.axis === 'z') { o.position.set(c.x - CX, 0.75, s); o.rotation.set(0, 0, 0); }
-        else { o.position.set(s, 0.75, c.z - CZ); o.rotation.set(0, Math.PI / 2, 0); }
-        o.updateMatrix(); body.setMatrixAt(i, o.matrix);
-      });
-      body.instanceMatrix.needsUpdate = true;
-    });
   }
 
   // ---------- basements (hidden until toggled) ----------
@@ -684,13 +606,33 @@ export function buildCampus(renderer) {
     }
   }
 
+  // ---------- real GIFT City surroundings (loaded after the building is up) ----------
+  let surroundings = null;
+  function attachSurroundings(data) {
+    if (surroundings) return surroundings;
+    const sur = buildSurroundings(data, { carCount: 140, carRadius: 2200 });
+    // data frame is true-north aligned; this model is plan-aligned → rotate by the plot angle
+    sur.group.rotation.y = data.siban.angle;
+    sur.group.updateMatrixWorld(true);
+    root.add(sur.group);
+    siteSet.add(sur.group);
+    nightMats.push(...sur.nightMats);
+    for (const n of sur.nightMats) n.mat.emissiveIntensity = n.day + (n.night - n.day) * nightT;
+    animated.push((dt) => sur.update(dt));
+    const labels = sur.labels.map((l) => ({ ...l, pos: l.pos.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), data.siban.angle) }));
+    surroundings = { ...sur, labels };
+    return surroundings;
+  }
+
+  let nightT = 0;
   function setNight(t) {
+    nightT = t;
     for (const n of nightMats) n.mat.emissiveIntensity = n.day + (n.night - n.day) * t;
   }
 
   function update(dt) { for (const f of animated) f(dt); }
 
-  return { root, pickables, masses, basements, ground, setNight, update, setBasementMode };
+  return { root, pickables, masses, basements, ground, setNight, update, setBasementMode, attachSurroundings };
 }
 
 function mulberry(a) {

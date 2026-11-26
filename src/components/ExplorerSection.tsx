@@ -15,9 +15,27 @@ type Sel =
   | { kind: 'verse'; verse: Verse }
   | null;
 
+const KEYS: [string, string][] = [
+  ['Space (tap)', 'Switch between the building and its real surroundings'],
+  ['Space (hold) + drag', 'Pan'],
+  ['W A S D / ← ↑ → ↓', 'Move around'],
+  ['Q / E', 'Rotate left / right'],
+  ['R / F', 'Tilt up / down'],
+  ['Z / X  or  + / −', 'Zoom in / out'],
+  ['Shift', 'Move faster'],
+  ['Page Up / Page Down  or  ] / [', 'Go up / down one floor'],
+  ['Enter', 'Walk through the selected home in 3D'],
+  ['Backspace', 'Close the details panel'],
+  ['1 – 6, 0', 'Default · North · East · South · West · Top · Surroundings'],
+  ['T · N · B', 'Amenity tour · Day / dusk · Basements B1–B4'],
+  ['L · C', 'Amenity hotspots · Neighbourhood labels'],
+  ['H or ?', 'Show / hide this guide'],
+  ['Esc', 'Release the keyboard'],
+];
+
 const VIEWS: [keyof typeof PRESETS, string, string][] = [
   ['home', '⌂', 'Default view'], ['north', 'N', 'North'], ['east', 'E', 'East'],
-  ['south', 'S', 'South'], ['west', 'W', 'West'], ['top', 'Top', 'Top view'],
+  ['south', 'S', 'South'], ['west', 'W', 'West'], ['top', 'Top', 'Top view'], ['context', 'Area', 'Real surroundings (Space)'],
 ];
 
 const RAIL: [string, FloorId[]][] = [
@@ -48,6 +66,9 @@ export default function ExplorerSection() {
   const [touring, setTouring] = useState(false);
   const [introMin, setIntroMin] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [focused, setFocused] = useState(false);
+  const [spaceHeld, setSpaceHeld] = useState(false);
+  const [help, setHelp] = useState(false);
 
   const selFloor: FloorId | null = sel?.kind === 'unit' ? sel.unit.floor : sel?.kind === 'floor' ? sel.floor : null;
   const selUnitId = sel?.kind === 'unit' ? sel.unit.id : null;
@@ -86,6 +107,14 @@ export default function ExplorerSection() {
       onTourEnd: () => { setTouring(false); if (captionRef.current) captionRef.current.hidden = true; },
       onFrame: (az: number) => { if (compassRef.current) compassRef.current.style.transform = `rotate(${az}rad)`; },
       onEmptyClick: () => {},
+      onTimeOfDay: (m: 'day' | 'dusk') => setMode(m),
+      onBasements: (on: boolean) => setBasements(on),
+      onHotspots: (on: boolean) => setHotspots(on),
+      onPanelClose: () => setSel(null),
+      onHelp: () => setHelp((h) => !h),
+      onFocusChange: (f: boolean) => setFocused(f),
+      onSpace: (held: boolean) => setSpaceHeld(held),
+      onEnterUnit: (u: Unit) => ui.openInterior(u.typeId, u.id),
     });
     xpRef.current = xp;
     if (import.meta.env.DEV) (window as unknown as { __xp: Explorer }).__xp = xp;
@@ -144,8 +173,8 @@ export default function ExplorerSection() {
   };
 
   return (
-    <section className={`explorer${introMin ? ' intro-min' : ''}`} id="explore" aria-label="Interactive 3D model of Siban">
-      <div className="xp-stage" ref={stageRef} />
+    <section className={`explorer${introMin ? ' intro-min' : ''}${focused ? ' kbd-focus' : ''}`} id="explore" aria-label="Interactive 3D model of Siban">
+      <div className={`xp-stage${spaceHeld ? ' panning' : ''}`} ref={stageRef} />
       {loading && <div className="xp-loading" id="xp-loading"><div className="spinner" /><span>Building the multiverse…</span></div>}
 
       <div className={`xp-intro${introMin ? ' min' : ''}`}>
@@ -171,6 +200,7 @@ export default function ExplorerSection() {
           <button onClick={toggleHotspots} aria-pressed={hotspots} title="Show amenity hotspots">✦ Amenities</button>
           <button onClick={toggleBasements} aria-pressed={basements} title="Show 4 basement levels">B1–B4</button>
           <button onClick={() => document.getElementById('giftcity-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} title="See Siban in the GIFT City 3D map">🗺 City</button>
+          <button onClick={() => { setHelp((h) => !h); xpRef.current?.focus(); }} aria-pressed={help} title="Keyboard guide (H)">⌨</button>
           <button onClick={fullscreen} title="Full screen">⤢</button>
         </div>
       </div>
@@ -202,7 +232,19 @@ export default function ExplorerSection() {
           <span key={c.label}><i style={{ background: c.color }} />{c.label}</span>
         ))}
       </div>
-      <div className="xp-hint">Drag to orbit · Right-drag / two fingers to pan · Scroll / pinch to zoom · Click a home</div>
+      <div className={`xp-hint${focused ? ' on' : ''}`} aria-live="polite">
+        {focused
+          ? <><b>Keyboard on</b> · <kbd>Space</kbd> building ↔ area · <kbd>Space</kbd>+drag pan · <kbd>WASD</kbd> · <kbd>PgUp</kbd>/<kbd>PgDn</kbd> floors · <kbd>H</kbd> keys</>
+          : <>Drag to orbit · scroll to zoom · click a home · click the model, then use <kbd>Space</kbd> / <kbd>WASD</kbd> to fly around</>}
+      </div>
+      {help && (
+        <div className="citymap-help xp-help" role="dialog" aria-label="Keyboard guide">
+          <button className="xp-panel-close" aria-label="Close guide" onClick={() => { setHelp(false); xpRef.current?.focus(); }}>×</button>
+          <h3>Keyboard guide</h3>
+          <dl>{KEYS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          <p className="fine">Mouse: drag to orbit, right-drag to pan, scroll to zoom, click a home or floor. Touch: one finger orbits, two fingers pan and pinch.</p>
+        </div>
+      )}
 
       <div className="xp-tooltip" ref={tooltipRef} role="status" aria-live="polite" />
       <div className="xp-caption" ref={captionRef} hidden />
