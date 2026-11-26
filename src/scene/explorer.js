@@ -1,0 +1,439 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildCampus, CX, CZ, W } from './campus.js';
+import {
+  MASSES, BLOCKS, ROOF_Y, FLOOR_H, GROUND_H, PODIUM_H, BASEMENT_H, floorBase, floorHeight, floorFromHeight, unitAt, UNIT_INDEX,
+} from '../data/layout.js';
+import { VERSES } from '../data/verses.js';
+
+const OUT = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+export const PRESETS = {
+  home: { pos: [-230, 150, 250], target: [0, 48, 0] },
+  north: { pos: [0, 110, -330], target: [0, 55, 0] },
+  south: { pos: [0, 110, 330], target: [0, 55, 0] },
+  east: { pos: [330, 110, 0], target: [0, 55, 0] },
+  west: { pos: [-330, 110, 0], target: [0, 55, 0] },
+  top: { pos: [0, 430, 0.01], target: [0, 0, 0] },
+};
+
+export function createExplorer(container, hooks = {}) {
+  const canvasWrap = document.createElement('div');
+  canvasWrap.className = 'xp-canvas';
+  container.appendChild(canvasWrap);
+  const labelLayer = document.createElement('div');
+  labelLayer.className = 'xp-labels';
+  container.appendChild(labelLayer);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  canvasWrap.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38, 1, 1, 9000);
+  camera.position.set(...PRESETS.home.pos);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(...PRESETS.home.target);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.07;
+  controls.minDistance = 25;
+  controls.maxDistance = 900;
+  controls.maxPolarAngle = Math.PI * 0.495;
+  controls.zoomToCursor = true;
+  controls.screenSpacePanning = true;
+  controls.autoRotateSpeed = 0.35;
+  controls.update();
+
+  // environment & sky
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const sky = new Sky();
+  sky.scale.setScalar(8000);
+  scene.add(sky);
+  const sun = new THREE.Vector3();
+  const hemi = new THREE.HemisphereLight(0xdfeaf5, 0x6b5a45, 0.8);
+  scene.add(hemi);
+  const dir = new THREE.DirectionalLight(0xffffff, 2.5);
+  dir.castShadow = true;
+  dir.shadow.mapSize.set(4096, 4096);
+  const sc = dir.shadow.camera;
+  sc.left = -190; sc.right = 190; sc.top = 190; sc.bottom = -190; sc.near = 50; sc.far = 1200;
+  dir.shadow.bias = -0.0003;
+  dir.shadow.normalBias = 0.5;
+  scene.add(dir, dir.target);
+  scene.fog = new THREE.Fog(0xcfd8de, 700, 3200);
+
+  const campus = buildCampus(renderer);
+  scene.add(campus.root);
+
+  // ---------- highlights ----------
+  const selMat = new THREE.MeshBasicMaterial({ color: 0x00d0ff, transparent: true, opacity: 0.6, depthWrite: false, depthTest: false });
+  const selEdge = new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false });
+  const hovMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, depthWrite: false });
+  const floorMat = new THREE.MeshBasicMaterial({ color: 0x19c3f0, transparent: true, opacity: 0.13, depthWrite: false });
+  const unitBox = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), selMat);
+  const unitEdges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), selEdge);
+  const hoverBox = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), hovMat);
+  unitBox.renderOrder = hoverBox.renderOrder = 10; unitEdges.renderOrder = 11;
+  unitBox.visible = unitEdges.visible = hoverBox.visible = false;
+  scene.add(unitBox, unitEdges, hoverBox);
+  const floorGroup = new THREE.Group();
+  scene.add(floorGroup);
+
+  function placeUnitBox(mesh, u, inflate = 0.35) {
+    const y0 = floorBase(u.levels[0]) + 0.05;
+    const y1 = floorBase(u.levels[u.levels.length - 1]) + FLOOR_H - 0.05;
+    const x0 = u.rect.x[0] - inflate, x1 = u.rect.x[1] + inflate, z0 = u.rect.y[0] - inflate, z1 = u.rect.y[1] + inflate;
+    mesh.position.set((x0 + x1) / 2 - CX, (y0 + y1) / 2, (z0 + z1) / 2 - CZ);
+    mesh.scale.set(x1 - x0 + (OUT[u.side][0] ? 1.4 : 0), y1 - y0, z1 - z0 + (OUT[u.side][1] ? 1.4 : 0));
+    // push the box out over the balcony
+    mesh.position.x += OUT[u.side][0] * 0.7;
+    mesh.position.z += OUT[u.side][1] * 0.7;
+  }
+
+  function showFloor(f) {
+    floorGroup.clear();
+    if (f == null) return;
+    const mk = (x, y, h0, h1) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(x[1] - x[0], h1 - h0, y[1] - y[0]), floorMat);
+      m.position.set((x[0] + x[1]) / 2 - CX, (h0 + h1) / 2, (y[0] + y[1]) / 2 - CZ);
+      m.renderOrder = 9;
+      floorGroup.add(m);
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0x7fe0ff, transparent: true, opacity: 0.9 }));
+      e.position.copy(m.position);
+      floorGroup.add(e);
+    };
+    const p = 0.6;
+    if (f === 'G' || f === 1) {
+      mk([1.3 - p, 52.8 + p], [1.8 - p, 142.3 + p], floorBase(f), floorBase(f) + floorHeight(f));
+    } else if (f === 'T') {
+      for (const ms of MASSES) mk([ms.x[0] - p, ms.x[1] + p], [ms.y[0] - p, ms.y[1] + p], ROOF_Y, ROOF_Y + 2.8);
+    } else if (typeof f === 'string' && f.startsWith('B')) {
+      const y = floorBase(f);
+      mk([1.3, 52.8], [1.8, 142.3], y, y + BASEMENT_H);
+    } else {
+      const y0 = floorBase(f);
+      for (const ms of MASSES) mk([ms.x[0] - p, ms.x[1] + p], [ms.y[0] - p, ms.y[1] + p], y0, y0 + FLOOR_H);
+    }
+  }
+
+  // ---------- labels (verse hotspots + block letters) ----------
+  const labels = [];
+  function addLabel(el, pos) { labelLayer.appendChild(el); labels.push({ el, pos }); return el; }
+  for (const v of VERSES) {
+    const el = document.createElement('button');
+    el.className = 'xp-hotspot';
+    el.style.setProperty('--c', v.color);
+    el.innerHTML = `<span class="dot"></span><span class="txt">${v.name}</span>`;
+    el.title = `${v.name} — ${v.tagline}`;
+    el.addEventListener('click', (e) => { e.stopPropagation(); flyToVerse(v.id); });
+    addLabel(el, W(v.hotspot.x, v.hotspot.h, v.hotspot.y));
+  }
+  const blockPos = { E: [27, 10.7], A: [27, 133.3], C: [12, 72], D: [43, 44], B: [43, 100] };
+  for (const [id, [x, y]] of Object.entries(blockPos)) {
+    const el = document.createElement('div');
+    el.className = 'xp-block';
+    el.textContent = id;
+    el.title = `Block ${id}`;
+    addLabel(el, W(x, ROOF_Y + 6, y));
+  }
+  const tmp = new THREE.Vector3();
+  const occRay = new THREE.Raycaster();
+  const occTargets = () => campus.pickables.filter((o) => o.userData.kind === 'tower' || o.userData.kind === 'podium');
+  let occFrame = 0;
+  function updateOcclusion() {
+    const targets = occTargets();
+    for (const l of labels) {
+      const d = camera.position.distanceTo(l.pos);
+      occRay.set(camera.position, tmp.copy(l.pos).sub(camera.position).normalize());
+      occRay.far = Math.max(0, d - 8);
+      const hit = occRay.intersectObjects(targets, false)[0];
+      l.el.classList.toggle('occluded', !!hit);
+    }
+  }
+  function updateLabels() {
+    if (occFrame++ % 6 === 0) updateOcclusion();
+    const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
+    for (const l of labels) {
+      tmp.copy(l.pos).project(camera);
+      if (tmp.z > 1 || tmp.x < -1.1 || tmp.x > 1.1 || tmp.y < -1.1 || tmp.y > 1.1) { l.el.style.display = 'none'; continue; }
+      l.el.style.display = '';
+      if (l.el.classList.contains('xp-hotspot')) l.el.classList.toggle('far', camera.position.distanceTo(l.pos) > 300);
+      l.el.style.transform = `translate(${((tmp.x + 1) / 2) * w}px, ${((1 - tmp.y) / 2) * h}px)`;
+    }
+  }
+
+  // ---------- time of day ----------
+  let mode = 'day';
+  function setTimeOfDay(m) {
+    mode = m;
+    const dusk = m === 'dusk';
+    const elevation = dusk ? 7 : 52;
+    const azimuth = dusk ? 255 : 215;
+    sun.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - elevation), THREE.MathUtils.degToRad(azimuth));
+    const u = sky.material.uniforms;
+    u.turbidity.value = dusk ? 8 : 4;
+    u.rayleigh.value = dusk ? 3 : 1.2;
+    u.mieCoefficient.value = dusk ? 0.012 : 0.004;
+    u.mieDirectionalG.value = dusk ? 0.92 : 0.8;
+    u.sunPosition.value.copy(sun);
+    dir.position.copy(sun).multiplyScalar(500);
+    dir.color.set(dusk ? 0xffb27a : 0xfff4e6);
+    dir.intensity = dusk ? 1.4 : 3.2;
+    hemi.intensity = dusk ? 0.7 : 1.0;
+    hemi.color.set(dusk ? 0x8fa3c9 : 0xdfeaf5);
+    scene.environmentIntensity = dusk ? 0.25 : 0.55;
+    renderer.toneMappingExposure = dusk ? 0.95 : 0.62;
+    scene.fog.color.set(dusk ? 0x5c6a86 : 0xcfdbe4);
+    campus.setNight(dusk ? 1 : 0);
+  }
+  setTimeOfDay('day');
+
+  // ---------- picking ----------
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  let hoverInfo = null;
+  let selected = null;
+  let selectedFloor = null;
+
+  function pick(clientX, clientY) {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hits = ray.intersectObjects(campus.pickables, false);
+    const hit = hits.find((h) => h.object.visible);
+    if (!hit) return null;
+    const p = hit.point;
+    const px = p.x + CX, py = p.z + CZ;
+    const kind = hit.object.userData.kind;
+    if (kind === 'basement') return { floor: hit.object.userData.level };
+    const nUp = hit.face && Math.abs(hit.face.normal.y) > 0.9 && kind !== 'balcony';
+    let floor = floorFromHeight(p.y + (nUp ? -0.05 : 0.02));
+    if (kind === 'tower' && nUp && p.y >= ROOF_Y - 0.1) return { floor: 'T' };
+    if (kind === 'podium') {
+      if (nUp) floor = p.y > GROUND_H + 1 ? 1 : 'G';
+      return { floor };
+    }
+    if (typeof floor === 'number' && floor >= 2) {
+      const unit = unitAt(floor, px, py, 2.4);
+      return { floor: floor === 35 ? 34 : floor, rawFloor: floor, unit };
+    }
+    return { floor };
+  }
+
+  function setHover(info) {
+    hoverInfo = info;
+    if (info?.unit && info.unit !== selected) {
+      placeUnitBox(hoverBox, info.unit, 0.2);
+      hoverBox.visible = true;
+    } else hoverBox.visible = false;
+    hooks.onHover?.(info);
+  }
+
+  let down = null;
+  let pendingMove = null;
+  renderer.domElement.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; interact(); });
+  renderer.domElement.addEventListener('pointermove', (e) => { pendingMove = e; });
+  renderer.domElement.addEventListener('pointerleave', () => { pendingMove = null; setHover(null); });
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (!down) return;
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+    down = null;
+    if (moved > 6) return;
+    const info = pick(e.clientX, e.clientY);
+    if (!info) { hooks.onEmptyClick?.(); return; }
+    if (info.unit) selectUnit(info.unit.id, { fly: false, source: '3d' });
+    else selectFloor(info.floor, { source: '3d' });
+  });
+
+  function selectUnit(id, { fly = true, source } = {}) {
+    const u = UNIT_INDEX.get(id);
+    if (!u) return;
+    selected = u;
+    placeUnitBox(unitBox, u, 0.3);
+    unitEdges.position.copy(unitBox.position); unitEdges.scale.copy(unitBox.scale);
+    unitBox.visible = unitEdges.visible = true;
+    hoverBox.visible = false;
+    selectedFloor = u.floor;
+    showFloor(u.floor);
+    if (fly) flyToUnit(u);
+    stopTour();
+    hooks.onUnitSelect?.(u, source);
+  }
+
+  function selectFloor(f, { source, fly = false } = {}) {
+    selectedFloor = f;
+    selected = null;
+    unitBox.visible = unitEdges.visible = false;
+    showFloor(f);
+    if (fly) flyToFloor(f);
+    hooks.onFloorSelect?.(f, source);
+  }
+
+  function clearSelection() {
+    selected = null; selectedFloor = null;
+    unitBox.visible = unitEdges.visible = false;
+    showFloor(null);
+  }
+
+  // ---------- camera animation ----------
+  let anim = null;
+  function flyTo(pos, target, dur = 1.6) {
+    anim = { t: 0, dur, p0: camera.position.clone(), t0: controls.target.clone(), p1: pos.clone(), t1: target.clone() };
+  }
+  function flyToUnit(u) {
+    const cx = (u.rect.x[0] + u.rect.x[1]) / 2, cy = (u.rect.y[0] + u.rect.y[1]) / 2;
+    const y = floorBase(u.floor) + 1.5;
+    const t = W(cx, y, cy);
+    const [ox, oz] = OUT[u.side];
+    const dist = 85;
+    const side = u.corner ? OUT[u.corner] : [0, 0];
+    const pos = t.clone().add(new THREE.Vector3((ox + side[0] * 0.5) * dist, 22, (oz + side[1] * 0.5) * dist));
+    flyTo(pos, t);
+  }
+  function flyToFloor(f) {
+    const y = typeof f === 'number' ? floorBase(f) : f === 'T' ? ROOF_Y : f === 'G' || f === 1 ? 5 : -6;
+    const dirV = camera.position.clone().sub(controls.target).setY(0).normalize();
+    const t = new THREE.Vector3(0, y, 0);
+    const pos = t.clone().add(dirV.multiplyScalar(240)).add(new THREE.Vector3(0, 70, 0));
+    flyTo(pos, t);
+  }
+  function flyToVerse(id) {
+    const v = VERSES.find((x) => x.id === id);
+    if (!v) return;
+    const t = W(v.hotspot.x, v.hotspot.h, v.hotspot.y);
+    flyTo(t.clone().add(new THREE.Vector3(v.view.dx, v.view.dy, v.view.dz)), t);
+    hooks.onVerse?.(v);
+  }
+  function setView(name) {
+    const p = PRESETS[name];
+    if (!p) return;
+    stopTour();
+    flyTo(new THREE.Vector3(...p.pos), new THREE.Vector3(...p.target), 1.4);
+  }
+
+  // ---------- tour ----------
+  let tour = null;
+  function startTour(seq) {
+    stopTour();
+    tour = { seq, i: 0, timer: null };
+    const step = () => {
+      if (!tour) return;
+      const id = tour.seq[tour.i];
+      if (id === 'overview') { flyTo(new THREE.Vector3(...PRESETS.home.pos), new THREE.Vector3(...PRESETS.home.target), 2.2); hooks.onVerse?.(null); }
+      else flyToVerse(id);
+      hooks.onTourStep?.(tour.i, tour.seq.length, id);
+      tour.i++;
+      if (tour.i >= tour.seq.length) { tour.timer = setTimeout(() => { stopTour(); }, 2600); return; }
+      tour.timer = setTimeout(step, 6200);
+    };
+    step();
+  }
+  function stopTour() {
+    if (!tour) return;
+    clearTimeout(tour.timer);
+    tour = null;
+    hooks.onTourEnd?.();
+  }
+
+  // ---------- idle auto-rotate ----------
+  let lastInteract = performance.now();
+  function interact() { lastInteract = performance.now(); controls.autoRotate = false; if (anim) anim = null; if (tour) stopTour(); }
+  renderer.domElement.addEventListener('wheel', interact, { passive: true });
+  let autoRotateEnabled = true;
+
+  // ---------- basements ----------
+  let basementsOn = false;
+  function setBasements(on) {
+    basementsOn = on;
+    campus.setBasementMode(on);
+    labelLayer.classList.toggle('hide-hotspots', on);
+    controls.maxPolarAngle = on ? Math.PI * 0.62 : Math.PI * 0.495;
+    if (on) flyTo(new THREE.Vector3(-105, 16, 118), new THREE.Vector3(0, -8, 8));
+    else flyTo(new THREE.Vector3(...PRESETS.home.pos), new THREE.Vector3(...PRESETS.home.target));
+  }
+
+  // ---------- resize / loop ----------
+  let panelOffset = 0;
+  let curOffset = 0;
+  function applyOffset() {
+    const w = container.clientWidth, h = container.clientHeight;
+    if (Math.abs(curOffset) < 0.5) camera.clearViewOffset();
+    else camera.setViewOffset(w, h, curOffset, 0, w, h);
+  }
+  function resize() {
+    const w = container.clientWidth, h = container.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.fov = camera.aspect < 1 ? Math.min(68, 30 / camera.aspect) : 38;
+    applyOffset();
+    camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(container);
+  resize();
+
+  let visible = true;
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { threshold: 0.01 }).observe(container);
+
+  const clock = new THREE.Clock();
+  let pulse = 0;
+  function loop() {
+    requestAnimationFrame(loop);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    if (!visible) return;
+    if (Math.abs(curOffset - panelOffset) > 0.5) {
+      curOffset += (panelOffset - curOffset) * Math.min(1, dt * 6);
+      applyOffset();
+    }
+    if (anim) {
+      anim.t += dt / anim.dur;
+      const k = ease(Math.min(anim.t, 1));
+      camera.position.lerpVectors(anim.p0, anim.p1, k);
+      controls.target.lerpVectors(anim.t0, anim.t1, k);
+      if (anim.t >= 1) anim = null;
+    }
+    if (autoRotateEnabled && !anim && !tour && !selected && performance.now() - lastInteract > 14000) controls.autoRotate = true;
+    controls.update();
+    hooks.onFrame?.(controls.getAzimuthalAngle());
+    if (pendingMove) {
+      const e = pendingMove; pendingMove = null;
+      if (!down) {
+        const info = pick(e.clientX, e.clientY);
+        setHover(info);
+        renderer.domElement.style.cursor = info ? 'pointer' : 'grab';
+      }
+    }
+    pulse += dt;
+    selMat.opacity = 0.5 + Math.sin(pulse * 3.2) * 0.15;
+    campus.update(dt);
+    updateLabels();
+    renderer.render(scene, camera);
+  }
+  loop();
+
+  return {
+    selectUnit, selectFloor, clearSelection, flyToVerse, setView, startTour, stopTour, setTimeOfDay, setBasements,
+    get mode() { return mode; },
+    get basements() { return basementsOn; },
+    get touring() { return !!tour; },
+    setAutoRotate(v) { autoRotateEnabled = v; if (!v) controls.autoRotate = false; },
+    setPanelOffset(px) { panelOffset = window.innerWidth > 900 ? px : 0; },
+    setHotspotsVisible(v) { labelLayer.classList.toggle('hide-hotspots', !v); },
+    resize,
+    _debug: {
+      camera, controls, renderer, scene, get anim() { return anim; },
+      finish() {
+        if (anim) { camera.position.copy(anim.p1); controls.target.copy(anim.t1); anim = null; }
+        controls.update(); updateLabels(); renderer.render(scene, camera);
+      },
+    },
+  };
+}
