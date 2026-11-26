@@ -25,7 +25,7 @@ const obfuscatorOptions = {
   transformObjectKeys: true,
   identifierNamesGenerator: 'hexadecimal',
   renameGlobals: false,
-  selfDefending: true,
+  selfDefending: false,
   disableConsoleOutput: true,
   // Anti-debugger trap left off: it can periodically jank the page for real
   // visitors and adds little over the encryption + flattening above. Flip

@@ -137,7 +137,7 @@ export function createInterior(container: HTMLElement, type: UnitType): Interior
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 0.92;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -172,7 +172,7 @@ export function createInterior(container: HTMLElement, type: UnitType): Interior
     green: new THREE.MeshStandardMaterial({ color: 0x4f7a3a, roughness: 1 }),
     accent: new THREE.MeshStandardMaterial({ color: 0x2f8fd8, roughness: 0.5 }),
     ceil: new THREE.MeshStandardMaterial({ color: 0xf6f4f0, roughness: 1, side: THREE.DoubleSide }),
-    light: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2d8, emissiveIntensity: 1.4 }),
+    light: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2d8, emissiveIntensity: 0.9 }),
   };
   const mats = Object.values(M);
 
@@ -417,9 +417,9 @@ export function createInterior(container: HTMLElement, type: UnitType): Interior
   }
 
   // ---------- lights ----------
-  const amb = new THREE.AmbientLight(0xffffff, 0.35);
+  const amb = new THREE.AmbientLight(0xffffff, 0.28);
   scene.add(amb);
-  const sun = new THREE.DirectionalLight(0xfff0dc, 1.7);
+  const sun = new THREE.DirectionalLight(0xfff0dc, 1.05);
   sun.position.set(W * 0.3, 7, zFront - 5);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -427,11 +427,11 @@ export function createInterior(container: HTMLElement, type: UnitType): Interior
   sc.left = -2; sc.right = W + 2; sc.top = 2; sc.bottom = -(zBack - zFront) - 2; sc.near = 0.5; sc.far = 40;
   sun.target.position.set(W / 2, 0, (zFront + zBack) / 2);
   scene.add(sun, sun.target);
-  const fill = new THREE.PointLight(0xfff2d8, 18, 14, 2);
+  const fill = new THREE.PointLight(0xfff2d8, 10, 15, 2);
   fill.position.set(W / 2, WALL_H - 0.2, pubD * 0.5);
   scene.add(fill);
   backRooms.forEach((r) => {
-    const p = new THREE.PointLight(0xfff2d8, 7, 9, 2);
+    const p = new THREE.PointLight(0xfff2d8, 4.5, 9, 2);
     p.position.set((r.x[0] + r.x[1]) / 2, WALL_H - 0.2, (r.z[0] + r.z[1]) / 2);
     scene.add(p);
   });
@@ -446,7 +446,7 @@ export function createInterior(container: HTMLElement, type: UnitType): Interior
   // ---------- camera control ----------
   let mode: 'fp' | 'doll' = 'fp';
   const yawPitch = { yaw: 0, pitch: -0.02 };
-  const spawn = new THREE.Vector3(W / 2, EYE, pubD * 0.72);
+  const spawn = new THREE.Vector3(W / 2, EYE, pubD * 0.34);
   function resetFp() {
     camera.position.copy(spawn);
     yawPitch.yaw = Math.PI; yawPitch.pitch = -0.03; // look toward front window (−z)
