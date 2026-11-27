@@ -318,8 +318,13 @@ def trace(type_id, debug=None):
 
         # entrance marker (brown arrow) → no glass there
         f = sub.astype(int)
-        arrow = (f[..., 0] - f[..., 2] > 40) & (f[..., 0] > 120) & (f[..., 0] < 200) & (f[..., 1] < 140)
+        arrow = ((f[..., 0] - f[..., 2] > 40) & (f[..., 0] - f[..., 1] > 18) & (f[..., 0] > 120)
+                 & (f[..., 0] < 200) & (f[..., 1] < 140))  # brown, not the olive plant symbols
         arrow = ndi.binary_opening(arrow, structure=np.ones((2, 2)))
+        al, an = ndi.label(arrow)
+        if an > 1:
+            sizes = ndi.sum(arrow, al, range(1, an + 1))
+            arrow = al == (int(np.argmax(sizes)) + 1)
 
         # furniture: non-coloured interior pixels (white fills + outlines), not band, not void
         furn = interior & ~colored & ~band
@@ -370,12 +375,14 @@ def trace(type_id, debug=None):
         furn &= ~void
         # drop the lift core drawn beside some homes: its walls and windows, but
         # keep any wall the home shares with it
+        lift_wall = np.zeros_like(wall)
         if lift.any():
             zone = ndi.binary_dilation(lift, iterations=int(0.4 * s))
             interior &= ~(zone & ~colored)
             band &= ~zone
             furn &= ~zone
             near_home = ndi.binary_dilation(interior, iterations=int(0.3 * s))
+            lift_wall = wall & zone & ~near_home
             wall &= ~(zone & ~near_home)
             lw, _ = ndi.label(wall)
             for wi, wsl in enumerate(ndi.find_objects(lw), start=1):
@@ -432,6 +439,48 @@ def trace(type_id, debug=None):
         wins = mrects(win_band, 0.4, minpx=int(0.4 * s))
         rails = mrects(ndi.binary_dilation(rail_edge, iterations=1), 0.35, minpx=int(0.3 * s))
 
+        # lift shafts drawn beside the home (shown apart from it) and their walls
+        lifts = []
+        ll, _ = ndi.label(lift)
+        for lsl in ndi.find_objects(ll):
+            if lsl is None:
+                continue
+            p0 = to_m(lsl[1].start, lsl[0].start); p1 = to_m(lsl[1].stop, lsl[0].stop)
+            lifts.append([p0[0], p0[1], p1[0], p1[1]])
+        lift_walls = mrects(lift_wall, 0.5, minpx=3)
+
+        # wet rooms (toilets, utilities) for tiles and shower fittings
+        wet = []
+        wl, _ = ndi.label(ndi.binary_closing((near == ROOMCLS.index('wet') + 1) & interior, structure=np.ones((5, 5))))
+        for wsl in ndi.find_objects(wl):
+            if wsl is None:
+                continue
+            hh, ww = wsl[0].stop - wsl[0].start, wsl[1].stop - wsl[1].start
+            if min(hh, ww) < 0.7 * s or hh * ww < 0.6 * s * s:
+                continue
+            p0 = to_m(wsl[1].start, wsl[0].start); p1 = to_m(wsl[1].stop, wsl[0].stop)
+            wet.append([p0[0], p0[1], p1[0], p1[1]])
+
+        # entrance (the brown arrow in the drawing)
+        entry, entry_side = None, None
+        if arrow.any():
+            ay, ax = np.nonzero(arrow)
+            entry = list(to_m(float(ax.mean()), float(ay.mean())))
+            # the arrow sits just outside the door: the home lies on one side of it
+            cy_, cx_ = int(ay.mean()), int(ax.mean())
+            near_, far_, half = int(0.25 * s), int(0.9 * s), int(0.25 * s)
+            H_, W_ = interior.shape
+            def fill(y0, y1, x0, x1):
+                y0, y1, x0, x1 = max(0, y0), min(H_, y1), max(0, x0), min(W_, x1)
+                return interior[y0:y1, x0:x1].mean() if y1 > y0 and x1 > x0 else 0
+            inward = {
+                'n': fill(cy_ - far_, cy_ - near_, cx_ - half, cx_ + half),
+                's': fill(cy_ + near_, cy_ + far_, cx_ - half, cx_ + half),
+                'w': fill(cy_ - half, cy_ + half, cx_ - far_, cx_ - near_),
+                'e': fill(cy_ - half, cy_ + half, cx_ + near_, cx_ + far_),
+            }
+            entry_side = {'n': 's', 's': 'n', 'w': 'e', 'e': 'w'}[max(inward, key=inward.get)]
+
         # furniture pieces
         furniture = []
         wall_near = ndi.binary_dilation(wall, iterations=max(2, int(0.1 * s)))
@@ -478,6 +527,7 @@ def trace(type_id, debug=None):
             'img': {'ox': int(ox_img), 'oy': int(oy_img), 's': round(float(s), 3), 'w': W, 'h': H},
             'bbox': [bb0[0], bb0[1], bb1[0], bb1[1]],
             'walls': walls, 'windows': wins, 'doors': doors, 'rails': rails,
+            'lifts': lifts, 'liftWalls': lift_walls, 'wet': wet, 'entry': entry, 'entrySide': entry_side,
             'floors': floors, 'furniture': furniture, 'zones': zones,
         })
         if debug:

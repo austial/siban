@@ -27,7 +27,7 @@ const KEYS: [string, string][] = [
   ['Enter', 'Open the selected home in 3D'],
   ['Backspace', 'Close the details panel'],
   ['1 – 6, 0', 'Default · North · East · South · West · Top · Surroundings'],
-  ['T · N · B', 'Amenity tour · Day / dusk · Basements B1–B4'],
+  ['T · N · B · K', 'Amenity tour · Day / dusk · Basements B1–B4 · Lift cores'],
   ['L · C', 'Amenity hotspots · Neighbourhood labels'],
   ['H or ?', 'Show / hide this guide'],
   ['Esc', 'Release the keyboard'],
@@ -62,6 +62,7 @@ export default function ExplorerSection() {
   const [sel, setSel] = useState<Sel>(null);
   const [mode, setMode] = useState<'day' | 'dusk'>('day');
   const [basements, setBasements] = useState(false);
+  const [lifts, setLifts] = useState(false);
   const [hotspots, setHotspots] = useState(true);
   const [touring, setTouring] = useState(false);
   const [introMin, setIntroMin] = useState(false);
@@ -109,6 +110,7 @@ export default function ExplorerSection() {
       onEmptyClick: () => {},
       onTimeOfDay: (m: 'day' | 'dusk') => setMode(m),
       onBasements: (on: boolean) => setBasements(on),
+      onLifts: (on: boolean) => setLifts(on),
       onHotspots: (on: boolean) => setHotspots(on),
       onPanelClose: () => setSel(null),
       onHelp: () => setHelp((h) => !h),
@@ -151,6 +153,7 @@ export default function ExplorerSection() {
     if (xp.touring) { xp.stopTour(); return; }
     setSel(null); xp.clearSelection(); setIntroMin(true);
     if (xp.basements) { xp.setBasements(false); setBasements(false); }
+    if (xp.lifts) { xp.setLifts(false); setLifts(false); }
     xp.startTour(TOUR);
   };
   const toggleHotspots = () => { const v = !hotspots; setHotspots(v); xpRef.current?.setHotspotsVisible(v); };
@@ -158,6 +161,12 @@ export default function ExplorerSection() {
     const xp = xpRef.current; if (!xp) return;
     const on = !basements; setBasements(on); xp.setBasements(on);
     if (on) xp.selectFloor('B1'); else closePanel();
+  };
+  const toggleLifts = () => {
+    const xp = xpRef.current; if (!xp) return;
+    const on = !lifts;
+    if (on) setSel(null);
+    setLifts(on); xp.setLifts(on);
   };
   const fullscreen = () => {
     const el = document.getElementById('explore');
@@ -169,6 +178,7 @@ export default function ExplorerSection() {
     const isB = typeof f === 'string' && f.startsWith('B');
     if (isB && !xp.basements) { xp.setBasements(true); setBasements(true); }
     if (!isB && xp.basements) { xp.setBasements(false); setBasements(false); }
+    if (xp.lifts) { xp.setLifts(false); setLifts(false); }
     xp.selectFloor(f, { fly: true });
   };
 
@@ -199,6 +209,7 @@ export default function ExplorerSection() {
           <button onClick={toggleTour} className={touring ? 'on' : ''} title="Guided amenity tour">▶ Tour</button>
           <button onClick={toggleHotspots} aria-pressed={hotspots} title="Show amenity hotspots">✦ Amenities</button>
           <button onClick={toggleBasements} aria-pressed={basements} title="Show 4 basement levels">B1–B4</button>
+          <button onClick={toggleLifts} aria-pressed={lifts} title="Show the lift cores only (K)">⇅ Lifts</button>
           <button onClick={() => document.getElementById('giftcity-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} title="See Siban in the GIFT City 3D map">🗺 City</button>
           <button onClick={() => { setHelp((h) => !h); xpRef.current?.focus(); }} aria-pressed={help} title="Keyboard guide (H)">⌨</button>
           <button onClick={fullscreen} title="Full screen">⤢</button>

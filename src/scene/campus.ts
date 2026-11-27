@@ -625,22 +625,139 @@ export function buildCampus(renderer) {
     siteSet.add(ghost);
   }
 
-  let hiddenForBasement = [];
-  function setBasementMode(on) {
-    basements.visible = on;
-    ghost.visible = on;
-    if (on) {
-      hiddenForBasement = root.children.filter((c) => !siteSet.has(c) && c !== basements && c.visible);
-      hiddenForBasement.forEach((c) => (c.visible = false));
-      footprintSurface.forEach((c) => (c.visible = false));
-      ground.material.transparent = true; ground.material.opacity = 0.28; ground.material.depthWrite = false; ground.material.needsUpdate = true;
-    } else {
-      hiddenForBasement.forEach((c) => (c.visible = true));
-      hiddenForBasement = [];
-      footprintSurface.forEach((c) => (c.visible = true));
-      ground.material.transparent = false; ground.material.opacity = 1; ground.material.depthWrite = true; ground.material.needsUpdate = true;
+  // floor-plate outlines, shown with the ghost massing in the structural views
+  const floorLines = new THREE.Group();
+  {
+    const pts = [];
+    const ring = (x, y, h) => {
+      const c = [[x[0], y[0]], [x[1], y[0]], [x[1], y[1]], [x[0], y[1]]];
+      for (let i = 0; i < 4; i++) {
+        const a = c[i], b = c[(i + 1) % 4];
+        pts.push(a[0] - CX, h, a[1] - CZ, b[0] - CX, h, b[1] - CZ);
+      }
+    };
+    for (const ms of MASSES) {
+      for (let f = 2; f <= 35; f++) ring(ms.x, ms.y, floorBase(f));
+      ring(ms.x, ms.y, ROOF_Y);
     }
+    ring(env.x, env.y, L1);
+    ring(env.x, env.y, L2);
+    for (let b = 1; b <= 4; b++) ring(env.x, env.y, -BASEMENT_H * b);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    floorLines.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x7cc8ea, transparent: true, opacity: 0.22, depthWrite: false })));
+    floorLines.visible = false;
+    root.add(floorLines);
+    siteSet.add(floorLines);
   }
+
+  // ---------- lift cores (traced from the typical floor plan) ----------
+  // [x, y] centre in plan metres, [w, d] size; every shaft runs B4 → roof.
+  const LIFTS = [
+    // Block E: 4 passenger lifts + fire lift
+    ...[24.0, 26.4, 28.8, 31.2].map((x) => ({ x, y: 13.75, w: 2.2, d: 2.4, block: 'E' })),
+    { x: 40.0, y: 17.0, w: 2.2, d: 2.4, block: 'E', fire: true },
+    // Block A
+    ...[22.5, 24.9, 31.1, 33.5].map((x) => ({ x, y: 130.25, w: 2.2, d: 2.4, block: 'A' })),
+    { x: 40.3, y: 126.9, w: 2.2, d: 2.4, block: 'A', fire: true },
+    // Block C / D junction
+    ...[65.0, 67.4, 77.2, 79.6].map((y) => ({ x: 38.5, y, w: 2.2, d: 2.2, block: 'C' })),
+    { x: 38.5, y: 70.1, w: 2.2, d: 2.2, block: 'C', fire: true },
+    { x: 42.6, y: 74.9, w: 2.2, d: 2.2, block: 'C', fire: true },
+    // Block D and Block B spine
+    ...[49.7, 51.8, 54.0, 56.1].map((y) => ({ x: 46.8, y, w: 2.2, d: 2.0, block: 'D' })),
+    ...[88.6, 90.7, 92.8, 95.0].map((y) => ({ x: 46.8, y, w: 2.2, d: 2.0, block: 'B' })),
+  ];
+  const liftGroup = new THREE.Group();
+  const liftCars = [];
+  const liftShaftMats = [];
+  const liftExtras = []; // cars + machine rooms: shown in the lifts view only
+  {
+    const bottom = -BASEMENT_H * 4, top = ROOF_Y + 3.6;
+    const shaftMat = new THREE.MeshStandardMaterial({ color: 0xffb02e, roughness: 0.5, transparent: true, opacity: 0.22, depthWrite: false, emissive: 0x6b3d00, emissiveIntensity: 0.25 });
+    const fireMat = new THREE.MeshStandardMaterial({ color: 0xff5a3c, roughness: 0.5, transparent: true, opacity: 0.24, depthWrite: false, emissive: 0x6b1200, emissiveIntensity: 0.3 });
+    liftShaftMats.push([shaftMat, 0.22], [fireMat, 0.24]);
+    const edgeMat = new THREE.LineBasicMaterial({ color: 0xffc86b, transparent: true, opacity: 0.85 });
+    const fireEdge = new THREE.LineBasicMaterial({ color: 0xff8a6b, transparent: true, opacity: 0.9 });
+    const carMat = new THREE.MeshStandardMaterial({ color: 0xffd36b, roughness: 0.35, metalness: 0.5, emissive: 0x5a3a00, emissiveIntensity: 0.35 });
+    const roomMat = new THREE.MeshStandardMaterial({ color: 0x8f8a80, roughness: 0.9 });
+    const stops = [-BASEMENT_H * 4, -BASEMENT_H * 3, -BASEMENT_H * 2, -BASEMENT_H, 0, L1, ...Array.from({ length: 34 }, (_, i) => floorBase(i + 2))];
+    const rnd = mulberry(77);
+    for (const l of LIFTS) {
+      const x0 = l.x - l.w / 2, x1 = l.x + l.w / 2, y0 = l.y - l.d / 2, y1 = l.y + l.d / 2;
+      const shaft = planBox(l.fire ? fireMat : shaftMat, [x0, x1], [y0, y1], bottom, top);
+      shaft.renderOrder = 3;
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(shaft.geometry), l.fire ? fireEdge : edgeMat);
+      e.position.copy(shaft.position);
+      liftGroup.add(shaft, e);
+      const car = planBox(carMat, [x0 + 0.25, x1 - 0.25], [y0 + 0.25, y1 - 0.25], 0, 2.5);
+      const start = stops[Math.floor(rnd() * stops.length)];
+      car.position.y = start + 1.25;
+      liftGroup.add(car);
+      liftExtras.push(car);
+      liftCars.push({ car, y: start, target: start, wait: rnd() * 4, speed: 3 + rnd() * 1.5, stops, rnd });
+    }
+    // machine rooms on the roof, one per lift bank
+    const banks = new Map();
+    for (const l of LIFTS) {
+      const b = banks.get(l.block + (l.fire ? 'f' : '')) || { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9 };
+      b.x0 = Math.min(b.x0, l.x - l.w / 2); b.x1 = Math.max(b.x1, l.x + l.w / 2);
+      b.y0 = Math.min(b.y0, l.y - l.d / 2); b.y1 = Math.max(b.y1, l.y + l.d / 2);
+      banks.set(l.block + (l.fire ? 'f' : ''), b);
+    }
+    for (const b of banks.values()) {
+      const mr = planBox(roomMat, [b.x0 - 0.3, b.x1 + 0.3], [b.y0 - 0.3, b.y1 + 0.3], top, top + 1.2);
+      liftGroup.add(mr);
+      liftExtras.push(mr);
+    }
+    liftGroup.visible = false;
+    root.add(liftGroup);
+    siteSet.add(liftGroup);
+    animated.push((dt) => {
+      if (!liftGroup.visible) return;
+      for (const c of liftCars) {
+        if (c.wait > 0) { c.wait -= dt; continue; }
+        if (Math.abs(c.target - c.y) < 0.01) {
+          c.target = c.stops[Math.floor(c.rnd() * c.stops.length)];
+          c.wait = 1.5 + c.rnd() * 2.5;
+          continue;
+        }
+        const step = Math.sign(c.target - c.y) * Math.min(Math.abs(c.target - c.y), c.speed * dt);
+        c.y += step;
+        c.car.position.y = c.y + 1.25;
+      }
+    });
+  }
+
+  // structural views: 'none' | 'basement' | 'lifts' | 'unit'
+  // The finished building is hidden and only its structure is shown: ghost
+  // massing, floor plates, lift cores (and the basements in 'basement').
+  let hiddenForStructure = [];
+  let structure = 'none';
+  function setStructureMode(mode) {
+    if (mode === structure) return;
+    const hide = mode !== 'none';
+    basements.visible = mode === 'basement';
+    ghost.visible = hide;
+    floorLines.visible = mode === 'lifts' || mode === 'unit';
+    liftGroup.visible = mode === 'lifts' || mode === 'unit';
+    for (const [m, base] of liftShaftMats) m.opacity = mode === 'unit' ? base * 0.45 : base; // quieter around a home
+    for (const o of liftExtras) o.visible = mode === 'lifts';
+    if (hide && structure === 'none') {
+      hiddenForStructure = root.children.filter((c) => !siteSet.has(c) && c !== basements && c.visible);
+      hiddenForStructure.forEach((c) => (c.visible = false));
+      footprintSurface.forEach((c) => (c.visible = false));
+    } else if (!hide) {
+      hiddenForStructure.forEach((c) => (c.visible = true));
+      hiddenForStructure = [];
+      footprintSurface.forEach((c) => (c.visible = true));
+    }
+    const seeThrough = mode === 'basement' || mode === 'lifts';
+    ground.material.transparent = seeThrough; ground.material.opacity = seeThrough ? 0.28 : 1;
+    ground.material.depthWrite = !seeThrough; ground.material.needsUpdate = true;
+    structure = mode;
+  }
+  function setBasementMode(on) { setStructureMode(on ? 'basement' : 'none'); }
 
   // ---------- real GIFT City surroundings (loaded after the building is up) ----------
   let surroundings = null;
@@ -668,7 +785,7 @@ export function buildCampus(renderer) {
 
   function update(dt) { for (const f of animated) f(dt); }
 
-  return { root, pickables, masses, basements, ground, setNight, update, setBasementMode, attachSurroundings };
+  return { root, pickables, masses, basements, ground, setNight, update, setBasementMode, setStructureMode, attachSurroundings, LIFTS };
 }
 
 function mulberry(a) {

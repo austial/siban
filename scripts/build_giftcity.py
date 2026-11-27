@@ -417,9 +417,15 @@ def overlaps(a, b, m):
     return ax0 < bx1 and bx0 < ax1 and ay0 < by1 and by0 < ay1
 
 
+# shown as a landmark pin + label only, not as a 3D building
+LANDMARK_ONLY = {'Sobha Elysia'}
+
 placed = []
 for name, px, kind, (w, dpt), (h0, h1) in LANDMARKS:
     x, y = AFF(*px)
+    if name in LANDMARK_ONLY:
+        out['labels'].append({'n': name, 'x': r1(x), 'z': r1(y), 'k': 'landmark'})
+        placed.append(name + ' (pin)'); continue
     # snap to a nearby unnamed OSM footprint if there is one
     snap = None
     for b in out['buildings']:

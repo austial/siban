@@ -4,12 +4,16 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildCampus, CX, CZ, W } from './campus';
 import {
-  MASSES, BLOCKS, ROOF_Y, FLOOR_H, GROUND_H, PODIUM_H, BASEMENT_H, floorBase, floorHeight, floorFromHeight, unitAt, UNIT_INDEX,
+  MASSES, BLOCKS, ROOF_Y, FLOOR_H, GROUND_H, PODIUM_H, BASEMENT_H, floorBase, floorHeight, floorFromHeight, unitAt, unitsOnFloor, UNIT_INDEX,
 } from '../data/layout';
 import { VERSES, TOUR } from '../data/verses';
+import { UNIT_TYPES } from '../data/unitTypes';
 import { createKeyboardNav } from './keyboardNav';
+import { buildPlanModel, loadPlan, loadPlanTexture } from '../interior/planModel';
 
 const OUT = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+const DIR = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
+const CORRIDOR = { N: 's', S: 'n', E: 'w', W: 'e' }; // the corridor side of a home facing N/S/E/W
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export const PRESETS = {
@@ -105,13 +109,14 @@ export function createExplorer(container, hooks = {}) {
     mesh.position.z += OUT[u.side][1] * 0.7;
   }
 
-  function showFloor(f) {
+  function showFloor(f, linesOnly = false) {
     floorGroup.clear();
     if (f == null) return;
     const mk = (x, y, h0, h1) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(x[1] - x[0], h1 - h0, y[1] - y[0]), floorMat);
       m.position.set((x[0] + x[1]) / 2 - CX, (h0 + h1) / 2, (y[0] + y[1]) / 2 - CZ);
       m.renderOrder = 9;
+      m.visible = !linesOnly;
       floorGroup.add(m);
       const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0x7fe0ff, transparent: true, opacity: 0.9 }));
       e.position.copy(m.position);
@@ -173,7 +178,7 @@ export function createExplorer(container, hooks = {}) {
       if (tmp.z > 1 || tmp.x < -1.1 || tmp.x > 1.1 || tmp.y < -1.1 || tmp.y > 1.1) { l.el.style.display = 'none'; continue; }
       if (l.ctx) {
         const d = camera.position.distanceTo(l.pos);
-        if (d > l.range || basementsOn || !ctxOn) { l.el.style.display = 'none'; continue; }
+        if (d > l.range || structure !== 'none' || !ctxOn) { l.el.style.display = 'none'; continue; }
         l.el.style.opacity = String(Math.max(0.45, Math.min(1, 1.5 - d / l.range)));
       }
       const sy = ((1 - tmp.y) / 2) * h;
@@ -223,12 +228,17 @@ export function createExplorer(container, hooks = {}) {
     ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hits = ray.intersectObjects(campus.pickables, false);
-    const hit = hits.find((h) => h.object.visible);
+    const shown = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
+    const hit = hits.find((h) => shown(h.object));
     if (!hit) return null;
     const p = hit.point;
     const px = p.x + CX, py = p.z + CZ;
     const kind = hit.object.userData.kind;
     if (kind === 'basement') return { floor: hit.object.userData.level };
+    if (kind === 'floorplate') {
+      const f = hit.object.userData.floor;
+      return { floor: f, unit: unitAt(f, px, py, 2.4) };
+    }
     const nUp = hit.face && Math.abs(hit.face.normal.y) > 0.9 && kind !== 'balcony';
     let floor = floorFromHeight(p.y + (nUp ? -0.05 : 0.02));
     if (kind === 'tower' && nUp && p.y >= ROOF_Y - 0.1) return { floor: 'T' };
@@ -271,15 +281,18 @@ export function createExplorer(container, hooks = {}) {
   function selectUnit(id, { fly = true, source } = {}) {
     const u = UNIT_INDEX.get(id);
     if (!u) return;
+    const same = selected === u && homeShown;
     selected = u;
-    placeUnitBox(unitBox, u, 0.3);
-    unitEdges.position.copy(unitBox.position); unitEdges.scale.copy(unitBox.scale);
-    unitBox.visible = unitEdges.visible = true;
     hoverBox.visible = false;
     selectedFloor = u.floor;
-    showFloor(u.floor);
-    if (fly) flyToUnit(u);
     stopTour();
+    if (!same) {
+      // the building goes structural and the home's dollhouse appears in its place
+      setStructure('unit');
+      showFloor(u.floor, true);
+      showHome(u);
+      if (fly || source === '3d') flyToHome(u);
+    }
     hooks.onUnitSelect?.(u, source);
   }
 
@@ -287,6 +300,8 @@ export function createExplorer(container, hooks = {}) {
     selectedFloor = f;
     selected = null;
     unitBox.visible = unitEdges.visible = false;
+    hideHome();
+    if (structure === 'unit') setStructure('none');
     showFloor(f);
     if (fly) flyToFloor(f);
     hooks.onFloorSelect?.(f, source);
@@ -295,7 +310,108 @@ export function createExplorer(container, hooks = {}) {
   function clearSelection() {
     selected = null; selectedFloor = null;
     unitBox.visible = unitEdges.visible = false;
+    hideHome();
+    if (structure === 'unit') setStructure('none');
     showFloor(null);
+  }
+
+  // ---------- the selected home, in place ----------
+  let home = null; // { group, dispose }
+  let homeShown = false;
+  let homeToken = 0;
+  const planTex = new Map();
+  const plateMat = new THREE.MeshStandardMaterial({ color: 0xe4e9ed, roughness: 0.9, transparent: true, opacity: 0.6 });
+  const outlineMat = new THREE.LineBasicMaterial({ color: 0x5f7a8f, transparent: true, opacity: 0.7 });
+  let plates = [];
+  function showHome(u) {
+    hideHome();
+    homeShown = true;
+    const token = ++homeToken;
+    // a faint, clickable floor plate: pick another home on this floor
+    const y = floorBase(u.floor);
+    for (const ms of MASSES) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(ms.x[1] - ms.x[0], 0.12, ms.y[1] - ms.y[0]), plateMat);
+      m.position.copy(W((ms.x[0] + ms.x[1]) / 2, y - 0.08, (ms.y[0] + ms.y[1]) / 2));
+      m.userData = { kind: 'floorplate', floor: u.floor };
+      scene.add(m);
+      m.receiveShadow = true;
+      campus.pickables.push(m);
+      plates.push(m);
+    }
+    // every home on this floor, outlined on the plate
+    const pts = [];
+    for (const o of unitsOnFloor(u.floor)) {
+      const [x0, x1] = o.rect.x, [z0, z1] = o.rect.y, yy = y + 0.01;
+      const c = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+      for (let i = 0; i < 4; i++) pts.push(c[i][0] - CX, yy, c[i][1] - CZ, c[(i + 1) % 4][0] - CX, yy, c[(i + 1) % 4][1] - CZ);
+    }
+    const og = new THREE.BufferGeometry();
+    og.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    const outline = new THREE.LineSegments(og, outlineMat);
+    scene.add(outline);
+    plates.push(outline);
+    const type = UNIT_TYPES[u.typeId];
+    if (!planTex.has(type.plan)) planTex.set(type.plan, loadPlanTexture(type.plan, renderer));
+    loadPlan(u.typeId).then((data) => {
+      if (token !== homeToken || disposed) return;
+      const built = buildPlanModel(data, planTex.get(type.plan));
+      const g = new THREE.Group();
+      built.levels.forEach((lv, i) => { lv.position.y = i * FLOOR_H; g.add(lv); });
+      placeHome(g, data.levels[0], u);
+      scene.add(g);
+      home = { group: g, dispose: built.dispose };
+    }).catch(() => {
+      // no traced plan: fall back to the highlight box
+      if (token !== homeToken) return;
+      placeUnitBox(unitBox, u, 0.3);
+      unitEdges.position.copy(unitBox.position); unitEdges.scale.copy(unitBox.scale);
+      unitBox.visible = unitEdges.visible = true;
+    });
+  }
+  function hideHome() {
+    homeToken++;
+    homeShown = false;
+    if (home) { scene.remove(home.group); home.dispose(); home = null; }
+    for (const m of plates) {
+      scene.remove(m); m.geometry.dispose();
+      if (m.isLineSegments) continue;
+      const i = campus.pickables.indexOf(m); if (i >= 0) campus.pickables.splice(i, 1);
+    }
+    plates = [];
+  }
+  /** Turn the drawing so its entrance faces the corridor, then sit it on the home's footprint. */
+  function placeHome(g, L, u) {
+    const es = L.entrySide || 's';
+    const want = CORRIDOR[u.side];
+    const [ex, ez] = DIR[es], [wx, wz] = DIR[want];
+    let th = 0;
+    for (let k = 0; k < 4; k++) {
+      const t = (k * Math.PI) / 2, c = Math.round(Math.cos(t)), sn = Math.round(Math.sin(t));
+      if (ex * c + ez * sn === wx && -ex * sn + ez * c === wz) { th = t; break; }
+    }
+    g.rotation.y = th;
+    const c = Math.cos(th), sn = Math.sin(th);
+    const [b0, b1, b2, b3] = L.bbox;
+    const xs = [], zs = [];
+    for (const [x, z] of [[b0, b1], [b2, b1], [b0, b3], [b2, b3]]) { xs.push(x * c + z * sn); zs.push(-x * sn + z * c); }
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
+    const r = u.rect;
+    let tx, tz;
+    if (want === 'n' || want === 's') {
+      tx = (r.x[0] + r.x[1]) / 2 - (minX + maxX) / 2;
+      tz = want === 's' ? r.y[1] - maxZ : r.y[0] - minZ;
+    } else {
+      tz = (r.y[0] + r.y[1]) / 2 - (minZ + maxZ) / 2;
+      tx = want === 'e' ? r.x[1] - maxX : r.x[0] - minX;
+    }
+    g.position.set(tx - CX, floorBase(u.floor) + 0.03, tz - CZ);
+  }
+  function flyToHome(u) {
+    const cx = (u.rect.x[0] + u.rect.x[1]) / 2, cy = (u.rect.y[0] + u.rect.y[1]) / 2;
+    const t = W(cx, floorBase(u.floor) + 1.2, cy);
+    const [ox, oz] = OUT[u.side];
+    const pos = t.clone().add(new THREE.Vector3(ox * 17 - oz * 7, 24, oz * 17 + ox * 7));
+    flyTo(pos, t, 1.4);
   }
 
   // ---------- camera animation ----------
@@ -364,23 +480,43 @@ export function createExplorer(container, hooks = {}) {
   renderer.domElement.addEventListener('wheel', interact, { passive: true });
   let autoRotateEnabled = true;
 
-  // ---------- basements ----------
+  // ---------- structural views: basements, lifts, a selected home ----------
+  let structure = 'none';
   let basementsOn = false;
+  let liftsOn = false;
+  function setStructure(mode) {
+    if (mode !== 'unit' && structure === 'unit') { hideHome(); unitBox.visible = unitEdges.visible = false; }
+    if (mode !== 'basement' && basementsOn) { basementsOn = false; hooks.onBasements?.(false); }
+    if (mode !== 'lifts' && liftsOn) { liftsOn = false; hooks.onLifts?.(false); }
+    structure = mode;
+    campus.setStructureMode(mode);
+    labelLayer.classList.toggle('hide-hotspots', mode !== 'none' || !hotspotsOn);
+    controls.maxPolarAngle = mode === 'basement' || mode === 'lifts' ? Math.PI * 0.62 : Math.PI * 0.495;
+  }
   function setBasements(on) {
-    basementsOn = on;
-    campus.setBasementMode(on);
-    labelLayer.classList.toggle('hide-hotspots', on || !hotspotsOn);
+    if (on) { selected = null; setStructure('basement'); basementsOn = true; }
+    else if (basementsOn) setStructure('none');
     hooks.onBasements?.(on);
-    controls.maxPolarAngle = on ? Math.PI * 0.62 : Math.PI * 0.495;
     if (on) flyTo(new THREE.Vector3(-105, 16, 118), new THREE.Vector3(0, -8, 8));
     else flyTo(new THREE.Vector3(...PRESETS.home.pos), new THREE.Vector3(...PRESETS.home.target));
+  }
+  function setLifts(on) {
+    if (on) {
+      selected = null; selectedFloor = null; showFloor(null);
+      setStructure('lifts'); liftsOn = true;
+      flyTo(new THREE.Vector3(-210, 150, 235), new THREE.Vector3(0, 45, 0));
+    } else if (liftsOn) {
+      setStructure('none');
+      flyTo(new THREE.Vector3(...PRESETS.home.pos), new THREE.Vector3(...PRESETS.home.target));
+    }
+    hooks.onLifts?.(on);
   }
 
   let hotspotsOn = true;
   let ctxOn = true;
   function setHotspotsVisible(v) {
     hotspotsOn = v;
-    labelLayer.classList.toggle('hide-hotspots', !v || basementsOn);
+    labelLayer.classList.toggle('hide-hotspots', !v || structure !== 'none');
     hooks.onHotspots?.(v);
   }
 
@@ -409,13 +545,17 @@ export function createExplorer(container, hooks = {}) {
     onFocusChange: (f) => hooks.onFocusChange?.(f),
     onInteract: interact,
     onKey: (code) => {
-      if (VIEW_KEYS[code]) { if (basementsOn) setBasements(false); setView2(VIEW_KEYS[code]); return true; }
+      if (VIEW_KEYS[code]) { if (basementsOn) setBasements(false); if (liftsOn) setLifts(false); setView2(VIEW_KEYS[code]); return true; }
       if (code === 'PageUp' || code === 'BracketRight') { stepFloor(1); return true; }
       if (code === 'PageDown' || code === 'BracketLeft') { stepFloor(-1); return true; }
       if (code === 'KeyN') { setTimeOfDay(mode === 'day' ? 'dusk' : 'day'); return true; }
       if (code === 'KeyB') {
         const on = !basementsOn; setBasements(on);
         if (on) selectFloor('B1', { source: 'key' }); else { clearSelection(); hooks.onPanelClose?.(); }
+        return true;
+      }
+      if (code === 'KeyK') {
+        const on = !liftsOn; if (on) { hooks.onPanelClose?.(); } setLifts(on);
         return true;
       }
       if (code === 'KeyL') { setHotspotsVisible(!hotspotsOn); return true; }
@@ -510,9 +650,10 @@ export function createExplorer(container, hooks = {}) {
   loop();
 
   return {
-    selectUnit, selectFloor, clearSelection, flyToVerse, setView: setView2, startTour, stopTour, setTimeOfDay, setBasements,
+    selectUnit, selectFloor, clearSelection, flyToVerse, setView: setView2, startTour, stopTour, setTimeOfDay, setBasements, setLifts,
     get mode() { return mode; },
     get basements() { return basementsOn; },
+    get lifts() { return liftsOn; },
     get touring() { return !!tour; },
     setAutoRotate(v) { autoRotateEnabled = v; if (!v) controls.autoRotate = false; },
     setPanelOffset(px) { panelOffset = window.innerWidth > 900 ? px : 0; },
@@ -523,6 +664,8 @@ export function createExplorer(container, hooks = {}) {
     dispose() {
       disposed = true;
       cancelAnimationFrame(rafId);
+      hideHome();
+      planTex.forEach((t) => t.dispose());
       nav.dispose();
       try { renderer.dispose(); } catch { /* noop */ }
       try { renderer.forceContextLoss?.(); } catch { /* noop */ }

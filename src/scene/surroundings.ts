@@ -240,6 +240,26 @@ export function buildSurroundings(data: CityData, opts: SurroundOptions = {}) {
     }
   }
 
+  // ---------- landmark pins (places shown by name only, no building) ----------
+  {
+    const pinMat = track(new THREE.MeshStandardMaterial({ color: 0xe0563b, roughness: 0.45, emissive: 0x5a1406, emissiveIntensity: 0.25 }));
+    const poleGeo = track(new THREE.CylinderGeometry(0.5, 0.5, 26, 10));
+    const headGeo = track(new THREE.SphereGeometry(3.2, 18, 12));
+    const baseGeo = track(new THREE.CylinderGeometry(7, 7, 0.6, 28));
+    const baseMat = track(new THREE.MeshStandardMaterial({ color: 0xe0563b, roughness: 0.8, transparent: true, opacity: 0.35 }));
+    for (const l of data.labels) {
+      if (l.k !== 'landmark') continue;
+      const pole = new THREE.Mesh(poleGeo, pinMat);
+      pole.position.set(l.x, 13, l.z);
+      const head = new THREE.Mesh(headGeo, pinMat);
+      head.position.set(l.x, 28.5, l.z);
+      const base = new THREE.Mesh(baseGeo, baseMat);
+      base.position.set(l.x, 0.35, l.z);
+      pole.castShadow = head.castShadow = true;
+      group.add(pole, head, base);
+    }
+  }
+
   // ---------- traffic on the real roads ----------
   type Lane = { pts: XZ[]; cum: number[]; len: number; w: number };
   const lanes: Lane[] = [];
@@ -314,7 +334,10 @@ export function buildSurroundings(data: CityData, opts: SurroundOptions = {}) {
   for (const [name, { b, c }] of tallest) {
     labels.push({ name, pos: new THREE.Vector3(c[0], b.h + 6, c[1]), kind: 'bldg', range: 700 + b.h * 14, approx: !!b.dummy, sub: `~${Math.round(b.h)} m` });
   }
-  for (const l of data.labels) labels.push({ name: l.n, pos: new THREE.Vector3(l.x, 4, l.z), kind: 'area', range: 5200, sub: l.k });
+  for (const l of data.labels) {
+    if (l.k === 'landmark') labels.push({ name: l.n, pos: new THREE.Vector3(l.x, 34, l.z), kind: 'bldg', range: 2600, sub: 'Landmark' });
+    else labels.push({ name: l.n, pos: new THREE.Vector3(l.x, 4, l.z), kind: 'area', range: 5200, sub: l.k });
+  }
   for (const g of data.gates) labels.push({ name: g.n, pos: new THREE.Vector3(g.x, 18, g.z), kind: 'gate', range: 2600 });
 
   return {
