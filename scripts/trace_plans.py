@@ -268,7 +268,10 @@ def trace(type_id, debug=None):
                 continue
             region = comp[sl] == ci
             if (colored[sl] & region).sum() < 0.08 * region.sum():
-                void[sl] |= region
+                # a sealed, colourless pocket: a shaft if crossed by an X or very large,
+                # otherwise furniture drawn with heavy outlines (e.g. a dining table)
+                if region.sum() > 2.5 * s * s or is_shaft(sub[sl], s):
+                    void[sl] |= region
         # boxes crossed by an X (service shafts, lifts, "terrace below") are voids too
         pre = ndi.binary_opening(ndi.binary_closing(interior & ~colored, structure=np.ones((5, 5))) & interior, structure=np.ones((4, 4)))
         lightpx = sub.astype(int).min(-1) >= 240
@@ -288,6 +291,10 @@ def trace(type_id, debug=None):
                     continue
                 if need_light and lightpx[sl][reg].mean() < 0.6:
                     continue
+                if need_light:
+                    ps = bed_pillows(sub, sl[1].start, sl[0].start, sl[1].stop, sl[0].stop, s)
+                    if ps[1] > 0 or ps[2] >= 0.12:  # pillows drawn: a bed, not a shaft
+                        continue
                 if reg.mean() < 0.6:
                     continue
                 vals = near[sl][reg]
@@ -301,7 +308,7 @@ def trace(type_id, debug=None):
                         yy = int(t * (hh - 1)); xx = int((t if diag == 0 else 1 - t) * (ww - 1))
                         c_ += dk[yy, xx]
                     hits.append(c_ / n_)
-                if min(hits) >= 0.55:
+                if min(hits) >= 0.55 and (not need_light or is_shaft(sub[sl], s)):
                     void[sl] |= reg
                     if not need_light:  # a lift: the whole box incl. its walls is not part of the home
                         void[sl] |= ndi.binary_fill_holes(reg)
@@ -366,8 +373,21 @@ def trace(type_id, debug=None):
             vals = near[py0:py1, px0:px1].ravel()
             vals = vals[vals > 0]
             c = ROOMCLS[np.bincount(vals).argmax() - 1] if len(vals) else 'sage'
-            if (min(ww, hh) >= 0.75 * s and c != 'pink' and lightpx[py0:py1, px0:px1].mean() > 0.8
-                    and has_x(dark[py0:py1, px0:px1])):
+            # a bed-sized box: pillows drawn → a bed; none → a shaft drawn like one
+            a0, b0 = sorted((hh / s, ww / s))
+            if a0 >= 1.2 and b0 >= 1.6 and c in ('pink', 'sage'):
+                _, blobs, dens = pillow_side(sub[py0:py1, px0:px1], s)
+                shaft = is_shaft(sub[py0 + 3:py1 - 3, px0 + 3:px1 - 3], s)
+                wider = 0 if shaft else bed_pillows(sub, px0, py0, px1, py1, s)[1]
+                xs = x_strength(sub[py0 + 3:py1 - 3, px0 + 3:px1 - 3])
+                if blobs > 0 or (dens >= 0.15 and xs < 0.85) or (not shaft and (dens >= 0.1 or wider >= 2)):  # pillows drawn
+                    keep.append((px0, py0, px1, py1, c))
+                else:
+                    void[py0:py1, px0:px1] = True
+                continue
+            # service shafts / voids: a white box crossed by two long straight diagonals
+            if (min(ww, hh) >= 0.55 * s and lightpx[py0:py1, px0:px1].mean() > 0.7
+                    and is_shaft(sub[py0 + 3:py1 - 3, px0 + 3:px1 - 3], s)):
                 void[py0:py1, px0:px1] = True
                 continue
             keep.append((px0, py0, px1, py1, c))
@@ -494,11 +514,14 @@ def trace(type_id, debug=None):
             edges = [wall_near[py0:py0 + e, px0:px1].mean(), wall_near[py1 - e:py1, px0:px1].mean(),
                      wall_near[py0:py1, px0:px0 + e].mean(), wall_near[py0:py1, px1 - e:px1].mean()]
             touch = max(edges) > 0.3
-            k = furniture_kind(c, a_, b_, touch, area)
+            # bed-sized pieces that survived the pillow check above are beds
+            k = ('bed', 0.55) if (a_ >= 1.2 and b_ >= 1.6 and c in ('pink', 'sage')) else furniture_kind(c, a_, b_, touch, area)
             if not k:
                 continue
             kind, hgt = k
             side = ['n', 's', 'w', 'e'][int(np.argmax(edges))] if touch else ''
+            if kind == 'bed':  # the headboard is where the pillows are drawn
+                side = pillow_side(sub[py0:py1, px0:px1], s)[0]
             p0 = to_m(px0, py0)
             p1 = to_m(px1, py1)
             furniture.append([p0[0], p0[1], p1[0], p1[1], hgt, kind, side])
@@ -567,19 +590,116 @@ def max_rect(g):
     return best
 
 
-def has_x(dark):
-    """True when both diagonals of a box are drawn (shaft / void symbol)."""
-    hh, ww = dark.shape
-    if hh < 4 or ww < 4:
+def diag_lines(line):
+    """Best continuous straight run in each diagonal family (8–82°, 98–172°):
+    [(run_px, angle_deg, rho), (run_px, angle_deg, rho)] in the crop's pixel frame."""
+    ys, xs = np.nonzero(line)
+    if len(xs) < 20:
+        return [(0.0, 0, 0.0), (0.0, 0, 0.0)]
+    out = []
+    for fam in (range(8, 83), range(98, 173)):
+        best = (0.0, 0, 0.0)
+        for a in fam:
+            t = np.deg2rad(a)
+            rho = xs * np.cos(t) + ys * np.sin(t)
+            lo = rho.min()
+            h = np.bincount(np.round(rho - lo).astype(int))
+            for r0 in np.argsort(h)[-3:]:
+                sel = np.abs(rho - lo - r0) <= 1.5
+                along = np.sort(-xs[sel] * np.sin(t) + ys[sel] * np.cos(t))
+                if len(along) < 2:
+                    continue
+                run, start = 0.0, along[0]
+                for i, g in enumerate(np.diff(along)):
+                    if g > 4:
+                        start = along[i + 1]
+                    run = max(run, along[i + 1] - start)
+                if run > best[0]:
+                    best = (run, a, lo + r0)
+        out.append(best)
+    return out
+
+
+def diag_runs(line):
+    l1, l2 = diag_lines(line)
+    return l1[0], l2[0]
+
+
+def crossing_x(line):
+    """True when the two diagonals cross near the middle at mirrored angles (a drawn X)."""
+    (r1, a1, p1), (r2, a2, p2) = diag_lines(line)
+    if not r1 or not r2 or abs((180 - a2) - a1) > 15:
         return False
-    dk = ndi.binary_dilation(dark, iterations=3)
-    hits = []
-    for diag in (0, 1):
-        for lo, hi in ((0.1, 0.37), (0.37, 0.63), (0.63, 0.9)):  # the line must cross every third
-            ts = np.linspace(lo, hi, 14)
-            c_ = sum(dk[int(t * (hh - 1)), int((t if diag == 0 else 1 - t) * (ww - 1))] for t in ts)
-            hits.append(c_ / len(ts))
-    return min(hits) >= 0.5 and np.mean(hits) >= 0.65
+    # the lines must run along the box's own diagonals (normal angles 90 ∓ atan(h/w))
+    hh, ww = line.shape
+    phi = np.degrees(np.arctan2(hh, ww))
+    if abs(a1 - (90 - phi)) > 12 or abs(a2 - (90 + phi)) > 12:
+        return False
+    t1, t2 = np.deg2rad(a1), np.deg2rad(a2)
+    A = np.array([[np.cos(t1), np.sin(t1)], [np.cos(t2), np.sin(t2)]])
+    try:
+        x, y = np.linalg.solve(A, [p1, p2])
+    except np.linalg.LinAlgError:
+        return False
+    hh, ww = line.shape
+    return 0.25 * ww <= x <= 0.75 * ww and 0.25 * hh <= y <= 0.75 * hh
+
+
+def x_strength(rgb):
+    """How completely an X spans a box: the shorter diagonal run / box diagonal."""
+    if rgb.shape[0] < 8 or rgb.shape[1] < 8:
+        return 0.0
+    r1, r2 = diag_runs(rgb.astype(int).min(-1) < 236)
+    return min(r1, r2) / float(np.hypot(*rgb.shape[:2]))
+
+
+def is_shaft(rgb, s):
+    """A box crossed corner to corner by an X (service shaft, duct, void)."""
+    if rgb.shape[0] < 8 or rgb.shape[1] < 8:
+        return False
+    line = rgb.astype(int).min(-1) < 236
+    if not crossing_x(line):
+        return False
+    r1, r2 = diag_runs(line)
+    d = float(np.hypot(*line.shape))
+    mn, mx = min(r1, r2) / d, max(r1, r2) / d
+    if mx >= 0.9 and min(r1, r2) >= 0.6 * s:  # one full diagonal + a real second line
+        return True
+    if mn >= 0.25 and min(r1, r2) >= 1.0 * s:  # long, steep X in a narrow shaft
+        return True
+    if min(r1, r2) < 0.75 * s:  # both lines must be long, not fixture outlines
+        return False
+    return mn >= 0.6 or (mx >= 0.82 and mn >= 0.38)
+
+
+def bed_pillows(img, x0, y0, x1, y1, s):
+    """pillow_side for a box in img; if nothing is found, look 0.2 m past its edges
+    (pillows against a window can fall outside the traced piece)."""
+    r = pillow_side(img[y0:y1, x0:x1], s)
+    if r[1] == 0:
+        p = int(0.2 * s)
+        r2 = pillow_side(img[max(0, y0 - p):y1 + p, max(0, x0 - p):x1 + p], s)
+        if r2[1] > 0:  # only real pillow outlines count out there
+            r = r2
+    return r
+
+
+def pillow_side(rgb, s):
+    """Which edge of a bed has the pillows: (side, pillow outlines found, line density)."""
+    e, dpt = int(0.06 * s), int(0.55 * s)
+    best = ('n', -1, -1.0)
+    for side in 'nswe':
+        strip = {'n': rgb[e:dpt, e:-e], 's': rgb[-dpt:-e, e:-e], 'w': rgb[e:-e, e:dpt], 'e': rgb[e:-e, -dpt:-e]}[side]
+        if strip.size == 0:
+            continue
+        line = strip.astype(int).min(-1) < 235
+        holes = ndi.binary_fill_holes(line) & ~line
+        lab, n = ndi.label(holes)
+        sizes = ndi.sum(holes, lab, range(1, n + 1)) if n else []
+        blobs = sum(1 for z in sizes if z > (0.12 * s) ** 2)
+        if (blobs, line.mean()) > (best[1], best[2]):
+            best = (side, blobs, float(line.mean()))
+    return best
 
 
 def align(wall_a, box_a, wall_b, box_b):
