@@ -33,7 +33,7 @@ export default function UnitPanel({ unit, xp }: { unit: Unit; xp: Explorer }) {
 
       <div className="p-views">
         <button className="btn btn-primary btn-block" onClick={() => openInterior(t.id, unit.id)}>
-          <span className="cube">◳</span> Walk through {unit.id} in 3D
+          <span className="cube">◳</span> View {unit.id} in 3D
         </button>
         <button className="p-plan" onClick={() => openLightbox(t.plan, `${t.name} — brochure plan`)}>
           <img src={t.plan} alt={`${t.name} plan`} loading="lazy" />
@@ -49,7 +49,7 @@ export default function UnitPanel({ unit, xp }: { unit: Unit; xp: Explorer }) {
         <a className="btn btn-wa btn-block" href={wa} target="_blank" rel="noopener">WhatsApp the sales team</a>
         <button className="btn btn-ghost btn-block" onClick={() => xp.selectFloor(unit.floor, { fly: true })}>See all homes on floor {floorTxt}</button>
       </div>
-      <p className="fine">Unit position and plan are indicative, based on the brochure key plans. The 3D walk-through is a furnished interpretation of the room schedule, not the exact plan arrangement. Status shown as available until live inventory is connected.</p>
+      <p className="fine">Unit position and plan are indicative, based on the brochure key plans. The 3D home view is built to scale from the brochure plan; furniture is indicative. Status shown as available until live inventory is connected.</p>
     </>
   );
 }

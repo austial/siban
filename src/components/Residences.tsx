@@ -18,7 +18,7 @@ export default function Residences() {
       <div className="wrap">
         <p className="eyebrow">Residences</p>
         <h2>Find the home that fits your universe</h2>
-        <p className="sub">Every plan below is from the official brochure. Areas are in sq.m. with sq.ft. in brackets. Open a plan to see its rooms and the furnished 3D walk-through, or find it in the 3D model.</p>
+        <p className="sub">Every plan below is from the official brochure. Areas are in sq.m. with sq.ft. in brackets. Open a plan to see its rooms and a 3D model of the home built from that plan, or find it in the building model.</p>
         <div className="chips" role="tablist">
           <button className={`chip${cat === 'all' ? ' active' : ''}`} onClick={() => setCat('all')}>All homes</button>
           {ORDER.map((c) => (

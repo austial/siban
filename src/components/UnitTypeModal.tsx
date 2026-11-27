@@ -18,7 +18,7 @@ export default function UnitTypeModal({ typeId }: { typeId: string }) {
           <span className="type-modal-img-cap">Brochure plan · tap to enlarge</span>
         </button>
         <button className="btn btn-primary btn-block interior-cta" onClick={() => openInterior(t.id)}>
-          <span className="cube">◳</span> Walk through this home in 3D
+          <span className="cube">◳</span> View this home in 3D
         </button>
       </div>
       <div>

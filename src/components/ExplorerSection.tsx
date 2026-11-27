@@ -24,7 +24,7 @@ const KEYS: [string, string][] = [
   ['Z / X  or  + / −', 'Zoom in / out'],
   ['Shift', 'Move faster'],
   ['Page Up / Page Down  or  ] / [', 'Go up / down one floor'],
-  ['Enter', 'Walk through the selected home in 3D'],
+  ['Enter', 'Open the selected home in 3D'],
   ['Backspace', 'Close the details panel'],
   ['1 – 6, 0', 'Default · North · East · South · West · Top · Surroundings'],
   ['T · N · B', 'Amenity tour · Day / dusk · Basements B1–B4'],

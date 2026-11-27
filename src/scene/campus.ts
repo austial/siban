@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import {
-  BLOCKS, MASSES, SLOTS, SITE, GROUND_H, PODIUM_H, FLOOR_H, ROOF_Y, BASEMENT_H,
-  REFUGE_FLOORS, SKIP_FLOOR, EXT_BALCONY_FLOORS, RESIDENTIAL_FLOORS, floorBase,
+  BLOCKS, MASSES, SITE, GROUND_H, PODIUM_H, FLOOR_H, ROOF_Y, BASEMENT_H,
+  REFUGE_FLOORS, SKIP_FLOOR, RESIDENTIAL_FLOORS, UNITS, floorBase,
 } from '../data/layout';
+import { UNIT_TYPES } from '../data/unitTypes';
 import * as T from './textures';
 import { buildSurroundings } from './surroundings';
 
@@ -229,50 +230,85 @@ export function buildCampus(renderer) {
   }
 
   // ---------- balconies (instanced) ----------
+  // Per the brochure plans, every home's balcony is RECESSED inside the
+  // building line (an opening in the facade with a glass rail). Only the
+  // "extended balcony" homes (odd floors 3–27 & 32/33, certain types) get a
+  // balcony that HANGS out of the facade, in front of the recessed one.
   {
-    const items = [];
-    for (const f of RESIDENTIAL_FLOORS) {
-      if (f >= 34) continue;
-      const ext = EXT_BALCONY_FLOORS.includes(f);
-      for (const [bid, slots] of Object.entries(SLOTS)) {
-        const b = BLOCKS[bid];
-        for (const s of slots) {
-          if (f === 2 && bid === 'C' && ['03', '04', '05', '06'].includes(s.no)) continue;
-          const sw = s.b - s.a;
-          const bw = Math.min(sw - 1.0, ext ? 6.2 : 3.1);
-          if (bw < 1.6) continue;
-          const mid = (s.a + s.b) / 2;
-          let px, py, nx = 0, ny = 0, along;
-          if (b.axis === 'x') {
-            px = mid; along = 'x';
-            if (s.side === 'N') { py = b.y[0]; ny = -1; } else { py = b.y[1]; ny = 1; }
-          } else {
-            py = mid; along = 'y';
-            if (s.side === 'W') { px = b.x[0]; nx = -1; } else { px = b.x[1]; nx = 1; }
-          }
-          // skip balconies that would sit inside another mass (block junctions)
-          const cx = px + nx * 0.6, cy = py + ny * 0.6;
-          if (MASSES.some((ms) => cx > ms.x[0] && cx < ms.x[1] && cy > ms.y[0] && cy < ms.y[1])) continue;
-          items.push({ f, px, py, nx, ny, along, bw });
-        }
+    const dimsOf = (txt) => {
+      const m = /(\d+\.?\d*)\s*×\s*(\d+\.?\d*)/.exec(txt || '');
+      return m ? [parseFloat(m[1]), parseFloat(m[2])] : null;
+    };
+    const recess = [];
+    const hang = [];
+    for (const u of UNITS) {
+      if (u.floor >= 34) continue;
+      const b = BLOCKS[u.block];
+      const t = UNIT_TYPES[u.typeId];
+      if (!t) continue;
+      const balc = t.rooms.find(([n]) => /^balcony/i.test(n));
+      const extB = t.rooms.find(([n]) => /extended balcony/i.test(n));
+      const span = b.axis === 'x' ? u.rect.x : u.rect.y;
+      const sw = span[1] - span[0];
+      const mid = (span[0] + span[1]) / 2;
+      let px, py, nx = 0, ny = 0;
+      const along = b.axis === 'x' ? 'x' : 'y';
+      if (b.axis === 'x') {
+        px = mid;
+        if (u.side === 'N') { py = b.y[0]; ny = -1; } else { py = b.y[1]; ny = 1; }
+      } else {
+        py = mid;
+        if (u.side === 'W') { px = b.x[0]; nx = -1; } else { px = b.x[1]; nx = 1; }
+      }
+      // skip openings that would sit inside another mass (block junctions)
+      const cx = px + nx * 0.6, cy = py + ny * 0.6;
+      if (MASSES.some((ms) => cx > ms.x[0] && cx < ms.x[1] && cy > ms.y[0] && cy < ms.y[1])) continue;
+      const bd = dimsOf(balc?.[1]);
+      if (bd) {
+        const bw = Math.min(sw - 0.8, Math.max(bd[0], bd[1]));
+        if (bw >= 1.4) recess.push({ f: u.floor, px, py, nx, ny, along, bw });
+      }
+      const ed = dimsOf(extB?.[1]);
+      if (ed) {
+        const ew = Math.min(sw - 0.4, Math.max(ed[0], ed[1]));
+        hang.push({ f: u.floor, px, py, nx, ny, along, bw: ew, D: Math.min(ed[0], ed[1]) });
       }
     }
     const geo = new THREE.BoxGeometry(1, 1, 1);
-    const slab = new THREE.InstancedMesh(geo, creamMat, items.length);
-    const rail = new THREE.InstancedMesh(geo, glass, items.length);
-    const plant = new THREE.InstancedMesh(geo, hedgeMat, items.length);
     const o = new THREE.Object3D();
-    const D = 1.15;
-    items.forEach((it, i) => {
+    const put = (mesh, i, x, y, z, sx, sy, sz) => { o.position.copy(W(x, y, z)); o.scale.set(sx, sy, sz); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); };
+
+    // recessed: a dark opening flush with the facade, glass rail and slab edge in it
+    const recessMat = new THREE.MeshStandardMaterial({ color: 0x3a3631, roughness: 0.95 });
+    const hole = new THREE.InstancedMesh(geo, recessMat, recess.length);
+    const rRail = new THREE.InstancedMesh(geo, glass, recess.length);
+    const rEdge = new THREE.InstancedMesh(geo, creamMat, recess.length);
+    recess.forEach((it, i) => {
       const y = floorBase(it.f);
+      const hx = it.along === 'x' ? it.bw : 0.06, hz = it.along === 'x' ? 0.06 : it.bw;
+      put(hole, i, it.px + it.nx * 0.05, y + 0.2 + (FLOOR_H - 0.55) / 2, it.py + it.ny * 0.05, hx, FLOOR_H - 0.55, hz);
+      put(rRail, i, it.px + it.nx * 0.1, y + 0.18 + 0.5, it.py + it.ny * 0.1, it.along === 'x' ? it.bw : 0.03, 1.0, it.along === 'x' ? 0.03 : it.bw);
+      put(rEdge, i, it.px + it.nx * 0.1, y + 0.09, it.py + it.ny * 0.1, it.along === 'x' ? it.bw + 0.1 : 0.08, 0.18, it.along === 'x' ? 0.08 : it.bw + 0.1);
+    });
+    hole.receiveShadow = true;
+    rEdge.castShadow = true;
+    hole.userData.kind = 'balcony';
+    root.add(hole, rRail, rEdge);
+    pickables.push(hole);
+
+    // hanging (extended) balconies: projecting slab, glass rail, planter
+    const slab = new THREE.InstancedMesh(geo, creamMat, hang.length);
+    const rail = new THREE.InstancedMesh(geo, glass, hang.length);
+    const plant = new THREE.InstancedMesh(geo, hedgeMat, hang.length);
+    hang.forEach((it, i) => {
+      const y = floorBase(it.f);
+      const D = it.D + 0.12;
       const ox = it.nx * D / 2, oy = it.ny * D / 2;
-      const sx = it.along === 'x' ? it.bw : D, sz = it.along === 'x' ? D : it.bw;
-      o.position.copy(W(it.px + ox, y + 0.09, it.py + oy)); o.scale.set(sx, 0.18, sz); o.updateMatrix(); slab.setMatrixAt(i, o.matrix);
-      o.position.copy(W(it.px + it.nx * (D - 0.03), y + 0.65, it.py + it.ny * (D - 0.03)));
-      o.scale.set(it.along === 'x' ? it.bw : 0.04, 0.95, it.along === 'x' ? 0.04 : it.bw); o.updateMatrix(); rail.setMatrixAt(i, o.matrix);
-      const pw = it.bw * 0.35;
-      o.position.copy(W(it.px + it.nx * (D - 0.3) + (it.along === 'x' ? it.bw * 0.28 : 0), y + 0.45, it.py + it.ny * (D - 0.3) + (it.along === 'y' ? it.bw * 0.28 : 0)));
-      o.scale.set(it.along === 'x' ? pw : 0.35, 0.55, it.along === 'x' ? 0.35 : pw); o.updateMatrix(); plant.setMatrixAt(i, o.matrix);
+      put(slab, i, it.px + ox, y + 0.09, it.py + oy, it.along === 'x' ? it.bw : D, 0.18, it.along === 'x' ? D : it.bw);
+      put(rail, i, it.px + it.nx * (D - 0.03), y + 0.65, it.py + it.ny * (D - 0.03), it.along === 'x' ? it.bw : 0.04, 0.95, it.along === 'x' ? 0.04 : it.bw);
+      const pw = it.bw * 0.3;
+      put(plant, i, it.px + it.nx * (D - 0.3) + (it.along === 'x' ? it.bw * 0.3 : 0), y + 0.45, it.py + it.ny * (D - 0.3) + (it.along === 'y' ? it.bw * 0.3 : 0),
+        it.along === 'x' ? pw : 0.35, 0.55, it.along === 'x' ? 0.35 : pw);
     });
     slab.castShadow = true; slab.receiveShadow = true;
     plant.castShadow = true;

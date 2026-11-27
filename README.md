@@ -1,6 +1,6 @@
 # Siban — 3D project website (React + TypeScript)
 
-A brand-showcase website for **Siban, DTA-GIFT City** (GujRERA MAA14625). Its centrepiece is an interactive 3D model of the whole campus: buyers orbit, pan and zoom, and click any home, floor or amenity. Every home also opens a **furnished 3D walk-through** of its interior.
+A brand-showcase website for **Siban, DTA-GIFT City** (GujRERA MAA14625). Its centrepiece is an interactive 3D model of the whole campus: buyers orbit, pan and zoom, and click any home, floor or amenity. Every home also opens a **3D dollhouse model** of its interior, built to scale from its brochure plan.
 
 Built with **React 19 + TypeScript + Vite + Three.js**. No backend — enquiries open WhatsApp (or the visitor's email app) addressed to Siban.
 
@@ -33,13 +33,25 @@ Both can be re-enabled in `vite.config.ts` if you drop the post-obfuscation mini
 | `src/ui/*` | Global modal/lightbox/interior/enquiry context, enquiry + formatting helpers |
 | `src/data/*.ts` | Typed project facts, the 36 unit types (areas + room schedules), the building layout (blocks A–E, ~1,690 generated homes), the Sibanverse amenities, shared types |
 | `src/scene/*.ts` | Procedural 3D campus (`campus.ts`), explorer/camera/picking (`explorer.ts`), canvas textures (`textures.ts`) |
-| `src/interior/interior.ts` | Furnished interior engine — builds a walkable home per unit from its room schedule |
+| `src/interior/interior.ts` | Dollhouse engine — builds each home in 3D from its traced plan (`public/data/plans/*.json`, made by `scripts/trace_plans.py`) |
 | `public/img/*` | Logos, brochure plans, floor plans, renders |
 | `public/brochures` | The three PDF brochures (downloads behind the enquiry form) |
 
-## The per-apartment 3D walk-through
+## The per-home 3D dollhouse
 
-`src/interior/interior.ts` turns a unit's **room schedule** (room names + dimensions from the brochure) into a furnished, walkable interior: an open living/dining/kitchen zone at the front, bedrooms and baths off it, a balcony on the exterior, with type-appropriate furniture, windows, doorways, ceiling lights and soft shadows. Two modes: first-person **Walk** (drag to look, W A S D / arrows, mobile joystick, wall collision) and **Dollhouse** orbit. It is an **indicative furnished layout**, not the exact plan arrangement — the precise room polygons aren't recoverable from the 2D plans, so this is a plausible reconstruction from the schedule.
+Each home's 3D model is **traced from its brochure plan drawing**, so room sizes and positions match the plan:
+
+- `scripts/trace_plans.py` reads `public/img/units/<type>.webp` and writes `public/data/plans/<type>.json` (walls, windows, entrance, balcony rails, floor patches and furniture footprints, in metres). The drawing's scale is fitted so bedrooms, toilets and balconies match the sizes in its legend, within a window set by the built-up area. Service shafts and voids (boxes drawn with an X) and the lift core drawn beside 2 BHK Type 5 are left out. Duplex penthouses get both levels, aligned on each other.
+- `src/interior/interior.ts` builds the dollhouse from that JSON: the plan drawing is laid on the floor, walls rise where the drawing has them (with a dark cut line on top), windows get sill, glass and head, balconies get glass rails, and furniture blocks sit where the drawing shows them (beds, wardrobes, sofas, counters, tables, sanitaryware). Furniture types and heights are inferred from size and room, so they are indicative.
+- Standard balconies sit **inside** the building line; the extended balconies (on the odd floors listed in the brochure) **hang** outside it. This follows the drawings and also drives the tower model in `campus.ts`.
+- Penthouses show both levels side by side (stacked on portrait phones), or one level at a time.
+
+Re-run after changing a plan image (needs Pillow, numpy and scipy):
+
+```bash
+python3 scripts/trace_plans.py                 # all types
+python3 scripts/trace_plans.py --debug /tmp/dbg 1bhk-t1   # with overlay images to check the trace
+```
 
 ## GIFT City 3D map
 
@@ -54,7 +66,7 @@ Both can be re-enabled in `vite.config.ts` if you drop the post-obfuscation mini
 
 The building now sits in its **real neighbourhood**, loaded from the same map data and rotated onto the plan: the Shram Marg boulevard along the south side, Sobha Elysia, Sobha Dream Heritage and Reva nearby, the Community Centre and East Gate to the east, and Tapas Udhyan and the CBD skyline in the distance. Cars drive (on the left) along the real roads. The plot uses the OpenStreetMap outline (≈ 86 × 131 m), with the internal 18 m driveway from the site plan.
 
-Keyboard (click the model first): tap **Space** to switch between the building and its surroundings, or hold **Space** and drag to pan. **WASD**/arrows move, **Q/E** rotate, **R/F** tilt, **Z/X** zoom, **Shift** goes faster. **Page Up/Down** (or **] / [**) step one floor up or down, **Enter** walks through the selected home and **Backspace** closes the panel. **1–6, 0** pick the Default, N, E, S, W, Top and Surroundings views. **T** starts the tour, **N** switches day/dusk, **B** shows the basements, **L** toggles the amenity hotspots, **C** toggles the neighbourhood labels, **H** opens the guide and **Esc** releases the keyboard.
+Keyboard (click the model first): tap **Space** to switch between the building and its surroundings, or hold **Space** and drag to pan. **WASD**/arrows move, **Q/E** rotate, **R/F** tilt, **Z/X** zoom, **Shift** goes faster. **Page Up/Down** (or **] / [**) step one floor up or down, **Enter** opens the selected home in 3D and **Backspace** closes the panel. **1–6, 0** pick the Default, N, E, S, W, Top and Surroundings views. **T** starts the tour, **N** switches day/dusk, **B** shows the basements, **L** toggles the amenity hotspots, **C** toggles the neighbourhood labels, **H** opens the guide and **Esc** releases the keyboard.
 
 - Keep imports of the city module **static**: the obfuscator rewrites string literals, which breaks dynamic `import()` paths in the production build.
 

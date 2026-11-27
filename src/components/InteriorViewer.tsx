@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { UNIT_TYPES, CATEGORY } from '../data/unitTypes';
-import { createInterior, type InteriorApi } from '../interior/interior';
+import { UNIT_TYPES, CATEGORY, toSqft } from '../data/unitTypes';
+import { createInterior, type InteriorApi, type LevelView } from '../interior/interior';
 
 interface Props { typeId: string; label?: string; onClose: () => void }
 
@@ -8,92 +8,76 @@ export default function InteriorViewer({ typeId, label, onClose }: Props) {
   const type = UNIT_TYPES[typeId];
   const stageRef = useRef<HTMLDivElement>(null);
   const apiRef = useRef<InteriorApi | null>(null);
-  const [mode, setMode] = useState<'fp' | 'doll'>('fp');
-  const [rooms, setRooms] = useState<{ name: string }[]>([]);
+  const [levels, setLevels] = useState<string[]>([]);
+  const [view, setView] = useState<LevelView>('all');
   const [showPlan, setShowPlan] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [showRooms, setShowRooms] = useState(() => window.innerWidth > 760);
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
 
   useEffect(() => {
     if (!type || !stageRef.current) return;
+    setState('loading');
+    setView('all');
     const api = createInterior(stageRef.current, type);
     apiRef.current = api;
-    setRooms(api.rooms.map((r) => ({ name: r.name })));
-    setReady(true);
-    return () => { api.dispose(); apiRef.current = null; };
+    let live = true;
+    api.ready
+      .then((names) => { if (live) { setLevels(names); setState('ready'); } })
+      .catch(() => { if (live) setState('error'); });
+    return () => { live = false; api.dispose(); apiRef.current = null; };
   }, [type]);
 
   if (!type) return null;
   const cat = CATEGORY[type.category];
-
-  const switchMode = (m: 'fp' | 'doll') => { setMode(m); apiRef.current?.setMode(m); };
-
-  // mobile movement joystick
-  const joyRef = useRef<HTMLDivElement>(null);
-  const knobRef = useRef<HTMLDivElement>(null);
-  const onJoy = (e: React.PointerEvent) => {
-    const pad = joyRef.current!, api = apiRef.current; if (!api) return;
-    pad.setPointerCapture(e.pointerId);
-    const rect = pad.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
-    const move = (ev: PointerEvent | React.PointerEvent) => {
-      const dx = (ev as PointerEvent).clientX - cx, dy = (ev as PointerEvent).clientY - cy;
-      const max = rect.width / 2;
-      const nx = Math.max(-1, Math.min(1, dx / max)), ny = Math.max(-1, Math.min(1, dy / max));
-      api.input.f = ny < 0 ? -ny : 0; api.input.b = ny > 0 ? ny : 0;
-      api.input.r = nx > 0 ? nx : 0; api.input.l = nx < 0 ? -nx : 0;
-      if (knobRef.current) knobRef.current.style.transform = `translate(${nx * max * 0.6}px, ${ny * max * 0.6}px)`;
-    };
-    move(e);
-    const up = () => {
-      api.input.f = api.input.b = api.input.l = api.input.r = 0;
-      if (knobRef.current) knobRef.current.style.transform = 'translate(0,0)';
-      window.removeEventListener('pointermove', up2); window.removeEventListener('pointerup', up);
-    };
-    const up2 = (ev: PointerEvent) => move(ev);
-    window.addEventListener('pointermove', up2); window.addEventListener('pointerup', up);
-  };
+  const pick = (v: LevelView) => { setView(v); apiRef.current?.setLevel(v); };
+  const short = (n: string) => (/upper/i.test(n) ? 'Upper · 35th' : /lower/i.test(n) ? 'Lower · 34th' : n);
 
   return (
-    <div className="interior" role="dialog" aria-modal="true" aria-label={`3D walk-through of ${type.name}`}>
+    <div className="interior" role="dialog" aria-modal="true" aria-label={`3D view of ${type.name}`}>
       <div className="interior-stage" ref={stageRef} />
-      {!ready && <div className="xp-loading"><div className="spinner" /><span>Furnishing your home…</span></div>}
+      {state === 'loading' && <div className="xp-loading"><div className="spinner" /><span>Building the home from its plan…</span></div>}
+      {state === 'error' && <div className="xp-loading"><span>Couldn’t load this plan. Please try again.</span></div>}
 
       <div className="interior-top">
         <div className="interior-title">
           <span className="tag" style={{ '--c': cat.color } as React.CSSProperties}>{cat.label}</span>
           <div>
             <b>{label || type.name}</b>
-            <small>{label ? type.name : `Block ${type.blocks}`} · furnished 3D walk-through</small>
+            <small>{label ? type.name : `Block ${type.blocks}`} · 3D home view</small>
           </div>
         </div>
-        <button className="interior-close" onClick={onClose} aria-label="Close walk-through">×</button>
+        <button className="interior-close" onClick={onClose} aria-label="Close 3D view">×</button>
       </div>
 
       <div className="interior-toolbar">
-        <div className="seg">
-          <button className={mode === 'fp' ? 'on' : ''} onClick={() => switchMode('fp')} title="Walk inside (first person)">🚶 Walk</button>
-          <button className={mode === 'doll' ? 'on' : ''} onClick={() => switchMode('doll')} title="Dollhouse view">🏠 Dollhouse</button>
-        </div>
+        {levels.length > 1 && (
+          <div className="seg" role="group" aria-label="Penthouse level">
+            <button className={view === 'all' ? 'on' : ''} onClick={() => pick('all')}>Both levels</button>
+            {levels.map((n, i) => (
+              <button key={n} className={view === i ? 'on' : ''} onClick={() => pick(i)}>{short(n)}</button>
+            ))}
+          </div>
+        )}
         <div className="seg">
           <button onClick={() => apiRef.current?.reset()} title="Reset view">⟲ Reset</button>
-          <button className={showPlan ? 'on' : ''} onClick={() => setShowPlan((s) => !s)} title="Show 2D plan">▦ Plan</button>
+          <button className={showPlan ? 'on' : ''} onClick={() => setShowPlan((s) => !s)} title="Show the brochure plan">▦ Plan</button>
+          <button className={showRooms ? 'on' : ''} onClick={() => setShowRooms((s) => !s)} title="Room sizes">☰ Rooms</button>
         </div>
       </div>
 
-      <div className="interior-rooms" aria-label="Jump to a room">
-        {rooms.map((r, i) => (
-          <button key={i} onClick={() => { switchMode('fp'); apiRef.current?.gotoRoom(i); }}>{r.name}</button>
-        ))}
-      </div>
-
-      {mode === 'fp' && (
-        <>
-          <div className="interior-hint">Drag to look · W A S D / arrows to walk · Shift to move faster</div>
-          <div className="interior-joy" ref={joyRef} onPointerDown={onJoy} aria-hidden="true">
-            <div className="interior-knob" ref={knobRef} />
-          </div>
-        </>
+      {showRooms && (
+        <aside className="interior-legend" aria-label="Room sizes">
+          <h4>Room sizes</h4>
+          <ul>
+            {type.rooms.map(([n, d], i) => (
+              <li key={i}><span>{n}</span><b>{d}</b></li>
+            ))}
+          </ul>
+          <p>BUP {type.bup} m² ({toSqft(type.bup)} sq.ft) · RERA carpet {type.rera} m² ({toSqft(type.rera)} sq.ft)</p>
+        </aside>
       )}
+
+      <div className="interior-hint">Drag to orbit · scroll or pinch to zoom · right-drag or two fingers to pan</div>
 
       {showPlan && (
         <div className="interior-plan">
@@ -102,7 +86,7 @@ export default function InteriorViewer({ typeId, label, onClose }: Props) {
         </div>
       )}
 
-      <p className="interior-note">Indicative furnished layout generated from the room schedule — not the exact plan arrangement.</p>
+      <p className="interior-note">Built to scale from the brochure plan. Furniture is indicative.</p>
     </div>
   );
 }
