@@ -181,7 +181,8 @@ kbd { display: inline-block; font-family: var(--font); font-size: 0.74em; font-w
 .xp-tooltip b { font-weight: 600; }
 .xp-tooltip span { color: var(--muted); font-size: 0.72rem; }
 
-.xp-caption { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 4; width: min(560px, calc(100% - 32px)); padding: 16px 20px 16px 22px; border-radius: var(--radius-l); display: grid; gap: 3px; }
+/* tour caption: bottom-left beside the floor rail, so the amenity framed in the centre stays clear */
+.xp-caption { position: absolute; left: calc(var(--gutter) + 74px); bottom: 64px; z-index: 4; width: min(440px, calc(100% - 32px)); padding: 16px 20px 16px 22px; border-radius: var(--radius-l); display: grid; gap: 3px; animation: rise 0.35s var(--ease); }
 .xp-caption::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 2px; border-radius: 2px; background: var(--c); }
 .xp-caption b { font-family: var(--display); font-weight: 500; font-size: 1.45rem; color: var(--text); }
 .xp-caption span { color: color-mix(in srgb, var(--c) 55%, #fff); font-weight: 600; font-size: 0.8rem; letter-spacing: 0.02em; }
@@ -497,6 +498,7 @@ address .icon { color: var(--accent); margin-top: 3px; }
   .explorer:not(.intro-min) .xp-floors { display: none; }
   .xp-floors, .intro-min .xp-floors { top: calc(var(--header-h) + 74px); bottom: 116px; width: 50px; left: 10px; }
   .xp-legend, .xp-hint, .scroll-cue { display: none; }
+  .xp-caption { left: 12px; right: 12px; width: auto; bottom: 116px; }
   .xp-compass { bottom: auto; top: calc(var(--header-h) + 12px); right: 12px; }
   .xp-intro { left: 12px; top: calc(var(--header-h) + 10px); width: calc(100% - 76px); padding: 18px 20px; }
   .xp-intro h1 { font-size: 2rem; }

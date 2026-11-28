@@ -10,6 +10,7 @@ import { VERSES, TOUR } from '../data/verses';
 import { UNIT_TYPES } from '../data/unitTypes';
 import { createKeyboardNav } from './keyboardNav';
 import { createSurfaceZoom } from './surfaceZoom';
+import { planFlight } from './flightPath';
 import { buildPlanModel, loadPlan, loadPlanTexture } from '../interior/planModel';
 
 const OUT = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
@@ -416,9 +417,20 @@ export function createExplorer(container, hooks = {}) {
   }
 
   // ---------- camera animation ----------
+  // Flights route round (or over) the towers instead of cutting through them (flightPath.ts);
+  // longer flights take longer. flyTo returns the flight time in seconds.
+  const OBSTACLES = [
+    ...MASSES.map((m) => new THREE.Box3(new THREE.Vector3(m.x[0] - CX, 0, m.y[0] - CZ), new THREE.Vector3(m.x[1] - CX, ROOF_Y + 6, m.y[1] - CZ))),
+    new THREE.Box3(new THREE.Vector3(-CX, 0, -CZ), new THREE.Vector3(54.5 - CX, GROUND_H + PODIUM_H, 144 - CZ)), // podium
+  ];
+  const KEEP_OUT = OBSTACLES.map((b) => b.clone().expandByScalar(2.5));
   let anim = null;
   function flyTo(pos, target, dur = 1.6) {
-    anim = { t: 0, dur, p0: camera.position.clone(), t0: controls.target.clone(), p1: pos.clone(), t1: target.clone() };
+    const p0 = camera.position.clone(), p1 = pos.clone();
+    const path = planFlight(p0, p1, { boxes: OBSTACLES, hard: 2.5, soft: 8, floorY: 3 });
+    const d = Math.max(dur, Math.min(4.2, path.getLength() / 110));
+    anim = { t: 0, dur: d, path, p1, t0: controls.target.clone(), t1: target.clone() };
+    return d;
   }
   function flyToUnit(u) {
     const cx = (u.rect.x[0] + u.rect.x[1]) / 2, cy = (u.rect.y[0] + u.rect.y[1]) / 2;
@@ -440,9 +452,11 @@ export function createExplorer(container, hooks = {}) {
   function flyToVerse(id) {
     const v = VERSES.find((x) => x.id === id);
     if (!v) return;
-    const t = W(v.hotspot.x, v.hotspot.h, v.hotspot.y);
-    flyTo(t.clone().add(new THREE.Vector3(v.view.dx, v.view.dy, v.view.dz)), t);
+    const at = v.view.at || v.hotspot;
+    const t = W(at.x, at.h, at.y);
+    const d = flyTo(t.clone().add(new THREE.Vector3(v.view.dx, v.view.dy, v.view.dz)), t, 1.8);
     hooks.onVerse?.(v);
+    return d;
   }
   function setView(name) {
     const p = PRESETS[name];
@@ -453,18 +467,23 @@ export function createExplorer(container, hooks = {}) {
 
   // ---------- tour ----------
   let tour = null;
+  const _drift = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
   function startTour(seq) {
     stopTour();
-    tour = { seq, i: 0, timer: null };
+    tour = { seq, i: 0, timer: null, drift: 0 };
+    const DWELL = 4.6; // seconds held on each amenity after the camera arrives
     const step = () => {
       if (!tour) return;
       const id = tour.seq[tour.i];
-      if (id === 'overview') { flyTo(new THREE.Vector3(...PRESETS.home.pos), new THREE.Vector3(...PRESETS.home.target), 2.2); hooks.onVerse?.(null); }
-      else flyToVerse(id);
+      let fly;
+      if (id === 'overview') { fly = flyTo(new THREE.Vector3(...PRESETS.home.pos), new THREE.Vector3(...PRESETS.home.target), 2.4); hooks.onVerse?.(null); }
+      else fly = flyToVerse(id) ?? 1.8;
+      // a slow orbit while the caption is read: alternate direction, about 1.3°/s
+      tour.drift = (tour.i % 2 ? -1 : 1) * 0.022;
       hooks.onTourStep?.(tour.i, tour.seq.length, id);
       tour.i++;
-      if (tour.i >= tour.seq.length) { tour.timer = setTimeout(() => { stopTour(); }, 2600); return; }
-      tour.timer = setTimeout(step, 6200);
+      if (tour.i >= tour.seq.length) { tour.timer = setTimeout(() => { stopTour(); }, fly * 1000 + 1200); return; }
+      tour.timer = setTimeout(step, (fly + DWELL) * 1000);
     };
     step();
   }
@@ -638,9 +657,15 @@ export function createExplorer(container, hooks = {}) {
     if (anim) {
       anim.t += dt / anim.dur;
       const k = ease(Math.min(anim.t, 1));
-      camera.position.lerpVectors(anim.p0, anim.p1, k);
+      anim.path.getPointAt(k, camera.position);
       controls.target.lerpVectors(anim.t0, anim.t1, k);
       if (anim.t >= 1) anim = null;
+    }
+    if (tour && !anim && tour.drift) {
+      // orbit the amenity gently; turn back rather than drift into a tower
+      _drift.copy(camera.position).sub(controls.target).applyAxisAngle(_up, tour.drift * dt).add(controls.target);
+      if (KEEP_OUT.some((b) => b.containsPoint(_drift) && !b.containsPoint(camera.position)) || _drift.y < 2.5) tour.drift = -tour.drift;
+      else camera.position.copy(_drift);
     }
     if (autoRotateEnabled && !anim && !tour && !selected && performance.now() - lastInteract > 14000) controls.autoRotate = true;
     nav.update(dt);
@@ -697,7 +722,7 @@ export function createExplorer(container, hooks = {}) {
       labelLayer.remove();
     },
     _debug: {
-      camera, controls, renderer, scene, get anim() { return anim; },
+      camera, controls, renderer, scene, get anim() { return anim; }, OBSTACLES, planFlight,
       finish() {
         if (anim) { camera.position.copy(anim.p1); controls.target.copy(anim.t1); anim = null; }
         controls.update(); updateLabels(); renderer.render(scene, camera);

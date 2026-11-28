@@ -43,7 +43,8 @@ export interface Verse {
   summary: string;
   items: string[];
   hotspot: { x: number; y: number; h: number };
-  view: { dx: number; dy: number; dz: number };
+  /** camera offset from the framed point (`at`, default the hotspot) for fly-to and the tour */
+  view: { dx: number; dy: number; dz: number; at?: { x: number; y: number; h: number } };
 }
 
 export type FloorId = number | 'G' | 'T' | 'B1' | 'B2' | 'B3' | 'B4';

@@ -344,6 +344,68 @@ export function format(r: Report) {
 
 export function clearTextIssues() { textIssues.length = 0; }
 
+// ---------------------------------------------------------------- camera angle search
+// Finds the camera offset that best shows a thing: samples its centre and 8 points on a
+// circle of radius r, ray-casts each from candidate cameras round it (every 10° of azimuth,
+// 8 elevations, 3 distances) through the visible scene, and scores visibility (glass and
+// nets block 35 %, instanced trees/fins 60 %), closeness to the preferred elevation, distance
+// from towers, and an optional facing direction. Use the top result's `off` as the view offset.
+export interface ViewQuery {
+  /** world point to frame (scene coordinates) */
+  at: [number, number, number];
+  /** radius of the thing (m) — sets the distance */
+  r: number;
+  /** preferred elevation (deg), default 34 */
+  el?: number;
+  /** horizontal direction the camera should come from, e.g. [1, 0] = from +x (east) */
+  face?: [number, number];
+}
+export function findView(name: string, q: ViewQuery) {
+  const get = targets.get(name);
+  if (!get) throw new Error(`no 3D target "${name}"`);
+  const { scene, camera } = get();
+  scene.updateMatrixWorld(true);
+  const occ: THREE.Object3D[] = [], towers: THREE.Box3[] = [];
+  scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !visibleChain(m) || m.userData.kind === 'ground') return;
+    const mat = m.material as THREE.ShaderMaterial;
+    if (mat && !Array.isArray(mat) && mat.uniforms?.sunPosition) return; // sky
+    occ.push(m);
+    if (m.userData.kind === 'tower') towers.push(new THREE.Box3().setFromObject(m).expandByScalar(3));
+  });
+  const ray = new THREE.Raycaster();
+  const weight = (h: THREE.Intersection) => {
+    const m = (h.object as THREE.Mesh).material as THREE.Material;
+    if (m && !Array.isArray(m) && m.transparent && m.opacity < 0.6) return 0.35;
+    return (h.object as THREE.InstancedMesh).isInstancedMesh ? 0.6 : 1;
+  };
+  const t = new THREE.Vector3(...q.at);
+  const pts = [t.clone().setY(t.y + 0.6)];
+  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; pts.push(new THREE.Vector3(t.x + Math.cos(a) * q.r * 0.55, t.y + 0.6, t.z + Math.sin(a) * q.r * 0.55)); }
+  const base = (q.r / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) * 1.2;
+  const res: { off: number[]; az: number; el: number; vis: number; clear: number; score: number }[] = [];
+  const cam = new THREE.Vector3(), dir = new THREE.Vector3();
+  for (let az = 0; az < 360; az += 10) for (const el of [16, 22, 28, 34, 40, 48, 56, 66]) for (const k of [0.85, 1, 1.25]) {
+    const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el), d = base * k;
+    cam.set(t.x + Math.cos(e) * Math.cos(a) * d, t.y + Math.sin(e) * d, t.z + Math.cos(e) * Math.sin(a) * d);
+    if (cam.y < 3 || towers.some((b) => b.containsPoint(cam))) continue;
+    let seen = 0;
+    for (const p of pts) {
+      dir.copy(p).sub(cam); const len = dir.length(); dir.normalize();
+      ray.set(cam, dir); ray.far = len - 1.2;
+      let block = 0; for (const h of ray.intersectObjects(occ, false)) block = Math.max(block, weight(h));
+      seen += 1 - block;
+    }
+    const vis = seen / pts.length;
+    let clear = Infinity; for (const b of towers) clear = Math.min(clear, b.distanceToPoint(cam));
+    let score = vis * 100 - Math.abs(el - (q.el ?? 34)) * 0.35 - Math.abs(k - 1) * 6 - (clear < 6 ? (6 - clear) * 3 : 0);
+    if (q.face) { const f = new THREE.Vector3(q.face[0], 0, q.face[1]).normalize(); score += f.dot(cam.clone().sub(t).setY(0).normalize()) * 14; }
+    res.push({ off: cam.clone().sub(t).toArray().map((v) => +v.toFixed(1)), az, el, vis: +vis.toFixed(2), clear: Math.round(clear), score: +score.toFixed(1) });
+  }
+  return res.sort((x, y) => y.score - x.score).slice(0, 5);
+}
+
 export function exposeCheck3d() {
   window.__check3d = {
     run: async (name: string, opts?: Parameters<typeof run>[1]) => format(await run(name, opts)),
@@ -351,5 +413,7 @@ export function exposeCheck3d() {
     targets: () => [...targets.keys()],
     textIssues: () => [...textIssues],
     clearTextIssues,
+    /** best camera offsets to show a thing: findView('explorer', { at: [x, y, z], r: 8, face: [1, 0] }) */
+    findView,
   };
 }

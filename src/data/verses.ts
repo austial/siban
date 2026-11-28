@@ -1,6 +1,8 @@
 // The Sibanverse — amenity chapters from the Siban brochure.
 // hotspot: plan coords (x east, y south, metres) + height above ground.
-// view: camera offset (relative to hotspot) used by the fly-to / tour.
+// view: camera offset from the framed point `at` (default: the hotspot) used by the fly-to and the
+// tour. The offsets come from an occlusion search over the real model: each one sees the amenity
+// past the towers, trees and glass (see the verify-3d skill to re-check after moving things).
 
 import type { Verse } from './types';
 
@@ -22,7 +24,7 @@ export const VERSES: Verse[] = [
       'A podium-level club of 60+ lifestyle amenities across one lakh sq. ft. — pool deck, party lawn, double-height lounge, banquet hall and a movie theatre.',
     items: ['Swimming & splash pools', 'Jacuzzi', 'Pool deck with open-to-sky seating', 'Party lawn podium', 'Double-height club lounge', 'Banquet hall', 'Avant-garde movie hall', 'Spa & salon', 'Juice bar & café', 'Music room', 'Library & co-working', 'Pet plaza', 'BBQ area', 'Senior citizen plaza'],
     hotspot: { x: 19, y: 92, h: GROUND() + 3 },
-    view: { dx: -70, dy: 55, dz: 60 },
+    view: { dx: -42.7, dy: 29.2, dz: -7.5, at: { x: 19, y: 90.5, h: GROUND() + 0.5 } },
   },
   {
     id: 'funverse',
@@ -39,7 +41,7 @@ export const VERSES: Verse[] = [
     summary: 'Courts, pitches and studios for every kind of play — from box cricket to a pickleball court and a fully equipped gymnasium.',
     items: ['Box cricket pitch', 'Pickleball court', 'Double badminton court', 'Basketball court', 'Gymnasium & open-air gym', 'Kick-boxing area', 'Pilates & Zumba studio', 'Indoor game zones', 'Kids’ play zone', 'Mini golf', 'Wall climbing', 'Walking track'],
     hotspot: { x: 44, y: 24, h: 13 },
-    view: { dx: 60, dy: 45, dz: -55 },
+    view: { dx: 21, dy: 17.9, dz: -3.7, at: { x: 43.1, y: 24.65, h: 10.4 } },
   },
   {
     id: 'skyverse',
@@ -56,7 +58,7 @@ export const VERSES: Verse[] = [
     summary: 'Sky gardens bridge the blocks at refuge levels, and the terrace opens up with swings, a yoga deck, a walking track and a party lawn.',
     items: ['Sky gardens between blocks', 'Terrace swing area', 'Yoga deck', 'Terrace walking track', 'Terrace party lawn', 'Stargazing sit-out', 'Terrace O₂ sitting area'],
     hotspot: { x: 48, y: 24, h: 60 },
-    view: { dx: 70, dy: 20, dz: -40 },
+    view: { dx: 20.2, dy: 13.6, dz: 0, at: { x: 47.5, y: 24, h: 61 } },
   },
   {
     id: 'futureverse',
@@ -72,7 +74,7 @@ export const VERSES: Verse[] = [
     summary: 'A high street of showrooms and retail with 20-ft wide frontages on the ground and first floors, wrapping the main roads. Shop names on the model follow the brochure’s artist’s impressions.',
     items: ['High-street retail', '20-ft wide shop frontages', 'Retail plaza', 'Convenience store', 'Curated dining & cafés'],
     hotspot: { x: 0, y: 100, h: 4 },
-    view: { dx: -40, dy: 10, dz: 30 },
+    view: { dx: -52, dy: 20, dz: 22, at: { x: 0, y: 100, h: 6 } }, // along the shopfronts
   },
   {
     id: 'innoverse',
@@ -88,7 +90,7 @@ export const VERSES: Verse[] = [
     summary: 'Grand double-height air-conditioned foyers, a private balcony for every home and Grade ‘A’ residences with customisable interiors.',
     items: ['Double-height AC entrance foyers', 'Private balcony in every home', 'Grade ‘A’ residences', 'Pre-designed, customisable interiors'],
     hotspot: { x: 53, y: 98, h: 4 },
-    view: { dx: 50, dy: 12, dz: 25 },
+    view: { dx: 25.6, dy: 17.5, dz: 4.5, at: { x: 53, y: 99, h: 4 } },
   },
   {
     id: 'artverse',
@@ -104,7 +106,7 @@ export const VERSES: Verse[] = [
     summary: 'A curated art experience on every floor, sculptural elements in common spaces and art-inspired foyers, lounges and cafés.',
     items: ['Curated art on every floor', 'Sculptural common spaces', 'Art-inspired foyers & lounges', 'Art & craft room'],
     hotspot: { x: 53, y: 72, h: 4 },
-    view: { dx: 55, dy: 18, dz: 10 },
+    view: { dx: 25.6, dy: 17.5, dz: -4.5, at: { x: 53, y: 70.6, h: 4 } },
   },
   {
     id: 'techverse',
@@ -120,7 +122,7 @@ export const VERSES: Verse[] = [
     summary: 'Powered by GIFT City’s district cooling and utility tunnels, with an integrated building management system and natural cooling towers.',
     items: ['Centralised chilled-water HVAC', 'District cooling system', 'Automated waste management', 'Integrated Building Management System (IBMS)', 'High-speed internet & automated access', 'Natural cooling towers'],
     hotspot: { x: 27, y: 24, h: GROUND() + 11 },
-    view: { dx: -45, dy: 30, dz: -40 },
+    view: { dx: -11.1, dy: 13.1, dz: 30.4, at: { x: 27.8, y: 23.2, h: GROUND() + 5.1 } },
   },
   {
     id: 'timeverse',
@@ -135,7 +137,7 @@ export const VERSES: Verse[] = [
     summary: '20 high-speed elevators with destination control and four levels of basement parking for about 1,800 cars with valet and mechanical parking.',
     items: ['Intelligent Destination Control Elevators', '20 high-speed elevators', 'Service & stretcher lifts in every block', '4 basement levels · ~1,800 cars', 'Valet + mechanical parking', 'Separate entry/exit ramps'],
     hotspot: { x: 56, y: 48, h: 1 },
-    view: { dx: 55, dy: 25, dz: 30 },
+    view: { dx: 35, dy: 14.4, dz: 6.2, at: { x: 55, y: 40, h: 2.5 } },
   },
   {
     id: 'careverse',
@@ -150,7 +152,7 @@ export const VERSES: Verse[] = [
     summary: 'Inclusive by design — wheelchair-accessible ramps, accessible restrooms, reserved parking, a medical room and dedicated staff spaces.',
     items: ['Wheelchair-accessible ramps', 'Accessible restrooms', 'Reserved parking', 'Medical room', 'Parcel & letterbox rooms', 'Drivers’ lounge & staff areas'],
     hotspot: { x: 53, y: 40, h: 3 },
-    view: { dx: 50, dy: 18, dz: -20 },
+    view: { dx: 17.3, dy: 26, dz: -3, at: { x: 53, y: 45.4, h: 3 } },
   },
   {
     id: 'investverse',
@@ -166,10 +168,12 @@ export const VERSES: Verse[] = [
     summary: 'From high-street retail for leasing to short and long stays, serviced apartments and corporate housing in India’s IFSC.',
     items: ['High-street retail for leasing', 'Long-term & short-term stays', 'Fully-serviced corporate housing', 'Serviced apartments', 'Cosy homestays'],
     hotspot: { x: 27, y: 144, h: 4 },
-    view: { dx: 10, dy: 30, dz: 75 },
+    view: { dx: 8, dy: 31.2, dz: 45.5, at: { x: 27, y: 143, h: 4 } },
   },
 ];
 
 function GROUND() { return 5.4; }
 
-export const TOUR = ['overview', 'futureverse', 'clubverse', 'techverse', 'funverse', 'skyverse', 'innoverse', 'timeverse', 'overview'];
+// one loop round the site: south and west retail, the podium club, the east lobbies and ramps,
+// the north courts and cooling towers, then up to the sky gardens and back out
+export const TOUR = ['overview', 'investverse', 'futureverse', 'clubverse', 'innoverse', 'artverse', 'careverse', 'timeverse', 'funverse', 'techverse', 'skyverse', 'overview'];

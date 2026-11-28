@@ -5,6 +5,8 @@ description: Verify a 3D model change end to end before calling it done — rend
 
 # Verify a 3D change
 
+The rules a model is built to are in the **build-3d** skill; this one checks the result against them.
+
 A change is **verified** when every affected scene is **green** (the automated checker reports `PASS`, and every warning is fixed or explained) **and** you have looked at it from every view in the shot list. Rendering, text and physics bugs here are visual: the checker finds candidates, your screenshots confirm them. Report what you saw, never what you expect.
 
 ## Steps
@@ -26,6 +28,7 @@ A change is **verified** when every affected scene is **green** (the automated c
 - **Rendering**: blank, black or blown-out frames · missing or inside-out faces (holes you can see through) · z-fighting (flickering stripes where two faces share a plane: offset one by ≥ 2 cm) · shadow acne or detached shadows · textures stretched, missing or upside down · transparent objects sorting wrongly · objects popping in/out with distance (far plane, fog).
 - **Text** (canvas signs and HTML labels): readable at the distance it is meant to be read · not clipped by its texture or the screen edge · not mirrored on the back face · facing the road or viewer it serves · enough contrast against its plate (≥ 4.5:1) · labels not stacked on top of each other · labels hidden when their object is behind a building. The checker's text audit lists every `fillText` that ran past its canvas: fit the text (shrink loop with `measureText`, as `plateSignTexture` does) instead of widening blindly.
 - **Physics / placement**: everything rests on something (ground, slab, wall, pier) · nothing is buried unless it is meant to be (basements) · no object passes through another (furniture through walls, cars through buildings, bridges through towers) · scale is believable (doors ≈ 2.1 m, floors 3.0–3.6 m, cars ≈ 4.5 m, road lanes ≈ 3.5 m) · moving things stay on their path (cars on roads and on the left, lift cars inside their shafts, tour camera clear of geometry) at plausible speeds · gates, ramps and bridges meet the road or deck they serve, at its level.
+- **Tour and fly-to**: run the whole tour (**Take the tour**) and watch every stop: the amenity is in frame and unobstructed, the caption covers nothing important, and no flight passes through a building. For a new or moved stop, compare its view with `__check3d.findView(...)`.
 - **Camera**: you cannot zoom inside a model, orbit under the ground or zoom out to nothing; the near plane does not slice nearby walls in a close-up.
 
 ## Scenes
