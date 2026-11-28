@@ -14,14 +14,22 @@ Siban itself sits on the OSM construction site north of Shram Marg
 Sobha Elysia, before the East Gate).
 
 Usage
-  python3 scripts/build_giftcity.py [cached_overpass.json]
-  python3 scripts/build_giftcity.py --gates-only     # re-place the gates in the existing JSON
+  python3 tools/scripts/build_giftcity.py [cached_overpass.json]
+  python3 tools/scripts/build_giftcity.py --gates-only     # re-place the gates in the existing JSON
 Output coordinates are metres, origin at the centre of Siban's plot,
 x = east, z = south (same convention as the campus model).
 """
 import json, math, sys, urllib.request, urllib.parse, random, os
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# the app whose public/ and src/data/ this tool reads and writes: --app <dir> (default apps/siban)
+def _app_dir():
+    import sys as _s
+    if '--app' in _s.argv:
+        i = _s.argv.index('--app'); d = _s.argv[i + 1]; del _s.argv[i:i + 2]
+        return os.path.abspath(d)
+    return os.path.join(REPO, 'apps', 'siban')
+ROOT = _app_dir()
 OUT = os.path.join(ROOT, 'public', 'data', 'giftcity.json')
 OVERPASS = 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
 BBOX = (23.138, 72.655, 23.182, 72.712)

@@ -1,0 +1,34 @@
+{
+  "name": "@austial/siban",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5178 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "data:city": "python3 ../../tools/scripts/build_giftcity.py --app .",
+    "data:gates": "python3 ../../tools/scripts/build_giftcity.py --app . --gates-only",
+    "data:plans": "python3 ../../tools/scripts/trace_plans.py --app .",
+    "parity": "node ../../tools/parity/shoot.mjs http://localhost:5178/ ../../.parity/candidate && node ../../tools/parity/compare.mjs ../../.parity/baseline ../../.parity/candidate 0.15",
+    "tour-check": "node ../../tools/parity/tour.mjs http://localhost:5178/"
+  },
+  "dependencies": {
+    "leaflet": "1.9.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/leaflet": "^1.9.23",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "javascript-obfuscator": "^5.10.1",
+    "rollup-plugin-obfuscator": "^1.1.0",
+    "typescript": "5.9",
+    "vite": "8.4.0"
+  }
+}

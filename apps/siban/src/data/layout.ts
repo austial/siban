@@ -1,3 +1,4 @@
+// @ts-nocheck — ported from plain JS and typed loosely; its exports are typed at the package boundary. See README (known debt).
 // Building layout traced from the brochure floor plans (typical floor 4,6,10…).
 // Plan coordinates in metres: x = east, y = south (north is up on the plans),
 // origin at the north-west corner of the building envelope.

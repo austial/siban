@@ -7,7 +7,7 @@ metres, plus the pixel transform so the renderer can lay the plan image on
 the floor. Room sizes therefore come straight from the drawings, and the
 scale of each drawing is fitted against the room sizes in its legend.
 
-Usage:  python3 scripts/trace_plans.py [--debug DIR] [type-id ...]
+Usage:  python3 tools/scripts/trace_plans.py [--debug DIR] [type-id ...]
 Needs Pillow, numpy and scipy.
 """
 import json, os, re, sys
@@ -15,7 +15,15 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# the app whose public/ and src/data/ this tool reads and writes: --app <dir> (default apps/siban)
+def _app_dir():
+    import sys as _s
+    if '--app' in _s.argv:
+        i = _s.argv.index('--app'); d = _s.argv[i + 1]; del _s.argv[i:i + 2]
+        return os.path.abspath(d)
+    return os.path.join(REPO, 'apps', 'siban')
+ROOT = _app_dir()
 UNITS = os.path.join(ROOT, 'public/img/units')
 OUT = os.path.join(ROOT, 'public/data/plans')
 

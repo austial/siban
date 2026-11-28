@@ -48,8 +48,9 @@ for (const shot of SHOTS) {
       await page.evaluate((s) => { const d = s === 'city' ? __city._debug : __xp._debug; d.finish(); }, shot.scene);
     }
     const check = await page.evaluate((s) => __check3d.json(s), shot.scene);
+    const cam = await page.evaluate((s) => { const d = s === 'city' ? __city._debug : s === 'interior' ? { camera: __interior.camera, controls: __interior.orbit } : __xp._debug; return [...d.camera.position.toArray(), ...d.controls.target.toArray()].map((v) => +v.toFixed(2)); }, shot.scene);
     await page.screenshot({ path: path.join(out, shot.name + '.png') });
-    report.push({ name: shot.name, pass: check.pass, errors: check.errors, warnings: check.warnings.map((w) => w.check + ': ' + w.msg), stats: check.stats, pageErrors: errors });
+    report.push({ name: shot.name, cam, pass: check.pass, errors: check.errors, warnings: check.warnings.map((w) => w.check + ': ' + w.msg), stats: check.stats, pageErrors: errors });
     console.log(`${check.pass && !errors.length ? 'ok  ' : 'FAIL'} ${shot.name}  errors=${check.errors.length} warnings=${check.warnings.length} page=${errors.length}`);
   } catch (e) {
     report.push({ name: shot.name, pass: false, crash: String(e), pageErrors: errors });

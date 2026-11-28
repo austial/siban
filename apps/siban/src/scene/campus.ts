@@ -1,3 +1,4 @@
+// @ts-nocheck — ported from plain JS and typed loosely; its exports are typed at the package boundary. See README (known debt).
 import * as THREE from 'three';
 import {
   BLOCKS, MASSES, SITE, GROUND_H, PODIUM_H, FLOOR_H, ROOF_Y, BASEMENT_H,

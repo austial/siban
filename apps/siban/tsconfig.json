@@ -19,6 +19,5 @@
     "allowJs": false,
     "types": ["vite/client", "three"]
   },
-  "include": ["src"],
-  "references": [{ "path": "./tsconfig.node.json" }]
+  "include": ["src"]
 }

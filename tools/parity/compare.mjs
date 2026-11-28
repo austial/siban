@@ -24,5 +24,15 @@ for (const f of fs.readdirSync(a).filter((f) => f.endsWith('.png'))) {
   if (!ok) fail++;
   console.log(`${ok ? 'same' : 'DIFF'} ${f.padEnd(28)} ${pct.toFixed(3)}%`);
 }
-console.log(fail ? `${fail} shot(s) differ` : 'all shots match');
+// cameras must land on the same spot too (shoot.mjs records position + target)
+const rep = (d) => { try { return Object.fromEntries(JSON.parse(fs.readFileSync(path.join(d, 'report.json'))).map((r) => [r.name, r])); } catch { return {}; } };
+const ra = rep(a), rb = rep(b);
+for (const [n, r] of Object.entries(ra)) {
+  const c = rb[n];
+  if (!c) continue;
+  if (r.cam && c.cam && r.cam.some((v, i) => Math.abs(v - c.cam[i]) > 0.05)) { fail++; console.log(`CAMERA ${n} ${r.cam} -> ${c.cam}`); }
+  if (r.pass && !c.pass) { fail++; console.log(`CHECK  ${n} now fails verify-3d: ${JSON.stringify(c.errors || c.crash)}`); }
+  if (c.pageErrors?.length) { fail++; console.log(`ERRORS ${n}: ${c.pageErrors.join(' | ')}`); }
+}
+console.log(fail ? `${fail} problem(s)` : 'all shots match');
 process.exit(fail ? 1 : 0);

@@ -1,3 +1,4 @@
+// @ts-nocheck — ported from plain JS and typed loosely; its exports are typed at the package boundary. See README (known debt).
 import * as THREE from 'three';
 
 // Procedural textures drawn on canvas so the site ships no heavy texture files.

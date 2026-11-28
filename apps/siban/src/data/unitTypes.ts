@@ -67,4 +67,4 @@ export const UNIT_TYPES: Record<string, UnitType> = Object.fromEntries([
 ].map((x) => [x.id, x]));
 
 export const SQFT = 10.7639;
-export const toSqft = (m2) => Math.round(m2 * SQFT);
+export const toSqft = (m2: number) => Math.round(m2 * SQFT);
