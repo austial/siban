@@ -492,6 +492,8 @@ export function createExplorer(container, hooks = {}) {
     campus.setStructureMode(mode);
     labelLayer.classList.toggle('hide-hotspots', mode !== 'none' || !hotspotsOn);
     controls.maxPolarAngle = mode === 'basement' || mode === 'lifts' ? Math.PI * 0.62 : Math.PI * 0.495;
+    // the ground turns see-through in these views so you can look up at the basements
+    scene.userData.allowCameraBelow = mode === 'basement' || mode === 'lifts';
   }
   function setBasements(on) {
     if (on) { selected = null; setStructure('basement'); basementsOn = true; }
@@ -651,6 +653,11 @@ export function createExplorer(container, hooks = {}) {
     renderer.render(scene, camera);
   }
   loop();
+  // DEV: target for the verify-3d checker (src/dev/check3d.ts)
+  if (import.meta.env.DEV) (window.__check3dTargets ??= new Map()).set('explorer', () => ({
+    scene, camera, renderer, controls, labels: labelLayer, groundY: 0,
+    render: () => { controls.update(); updateLabels(); renderer.render(scene, camera); },
+  }));
 
   return {
     selectUnit, selectFloor, clearSelection, flyToVerse, setView: setView2, startTour, stopTour, setTimeOfDay, setBasements, setLifts,
@@ -666,6 +673,7 @@ export function createExplorer(container, hooks = {}) {
     resize,
     dispose() {
       disposed = true;
+      if (import.meta.env.DEV) window.__check3dTargets?.delete('explorer');
       cancelAnimationFrame(rafId);
       hideHome();
       planTex.forEach((t) => t.dispose());

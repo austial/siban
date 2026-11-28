@@ -85,6 +85,20 @@ Keyboard (click the model first): tap **Space** to switch between the building a
 - **Crown**: copper vertical fins from above the 28th-floor refuge band (floors 29–35), as in the renders; roof gardens with pergolas and the wordmark on the lift machine rooms (aerial render).
 - **Photos**: every amenity universe has a gallery of brochure renders (`gallery` in `verses.ts`), shown in the 3D panel and on the amenity cards; extra renders live in `public/img/gallery/`.
 
+## Checking 3D changes
+
+Every change to a 3D model goes through the **verify-3d** skill (`.claude/skills/verify-3d/SKILL.md`). Claude Code runs it after editing anything that ends up in a 3D scene, and you can also start it yourself by asking Claude to verify the 3D. It builds the site and runs the automated checker in each affected scene, then works through a fixed shot list (close-up, top-down, far, dusk, phone), checking rendering, text legibility, placement and motion physics, and camera limits.
+
+The checker is `src/dev/check3d.ts`, loaded in development only (the production build leaves it out). On the dev server, open a scene and run `await __check3d.run('explorer')` (or `'city'` / `'interior'`) in the browser console. It checks:
+- **Rendering:** blank, black or blown-out frames.
+- **Geometry and materials:** broken geometry or materials.
+- **Placement:** anything floating or buried.
+- **Motion:** cars or lifts that teleport or move too fast.
+- **Camera:** zoom and orbit limits.
+- **Text:** sign text that runs off its texture, and HTML labels that are too small, faint, cut off, low in contrast or overlapping.
+
+Mark deliberate exceptions on the object or a parent: `userData.floats` for things meant to hang (light beams, lift cars) and `userData.belowGround` for things meant to be underground (basements).
+
 ## Verify before launch
 
 - **Unit position → type mapping** (`SLOTS` in `src/data/layout.ts`) is traced from the brochure key plans — check against the master unit sheet. Same for penthouse types per position.

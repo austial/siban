@@ -4,8 +4,18 @@ import './styles.css';
 import 'leaflet/dist/leaflet.css';
 import App from './App';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+async function start() {
+  // DEV only: 3D checks for the verify-3d skill (window.__check3d). The text audit must be
+  // in place before any sign texture is drawn, so it loads before the app renders.
+  if (import.meta.env.DEV) {
+    const c = await import('./dev/check3d');
+    c.installTextAudit();
+    c.exposeCheck3d();
+  }
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}
+start();

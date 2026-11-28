@@ -185,6 +185,11 @@ export function createInterior(container: HTMLElement, type: UnitType): Interior
     }
   }
   loop();
+  // DEV: target for the verify-3d checker (src/dev/check3d.ts)
+  if (import.meta.env.DEV) (window.__check3dTargets ??= new Map()).set('interior', () => ({
+    scene, camera, renderer, controls: orbit, labels: labelLayer, groundY: 0,
+    render: () => { orbit.update(); renderer.render(scene, camera); },
+  }));
 
   return {
     ready,
@@ -196,6 +201,7 @@ export function createInterior(container: HTMLElement, type: UnitType): Interior
     reset() { frameView(); },
     dispose() {
       disposed = true;
+      if (import.meta.env.DEV) window.__check3dTargets?.delete('interior');
       cancelAnimationFrame(raf);
       ro.disconnect();
       orbit.dispose();

@@ -402,7 +402,9 @@ export function buildCampus(renderer) {
       add(planBox(woodMat, [gx - gw, gx - gw + 3], [gy - gd, gy + gd], ROOF_Y, ROOF_Y + 0.3), { cast: false });
       // pergola over the deck, planter edging round the lawn (aerial render)
       for (const py of [gy - gd + 0.3, gy + gd - 0.5]) for (const px of [gx - gw + 0.2, gx - gw + 2.6]) add(planBox(woodMat, [px, px + 0.2], [py, py + 0.2], ROOF_Y, ROOF_Y + 2.7));
-      for (let py = gy - gd + 0.2; py < gy + gd; py += 0.6) add(planBox(woodMat, [gx - gw, gx - gw + 3], [py, py + 0.12], ROOF_Y + 2.7, ROOF_Y + 2.85));
+      // two beams run along the posts, and the slats sit on them
+      for (const px of [gx - gw + 0.2, gx - gw + 2.6]) add(planBox(woodMat, [px, px + 0.2], [gy - gd + 0.2, gy + gd - 0.2], ROOF_Y + 2.7, ROOF_Y + 2.92));
+      for (let py = gy - gd + 0.2; py < gy + gd; py += 0.6) add(planBox(woodMat, [gx - gw, gx - gw + 3], [py, py + 0.12], ROOF_Y + 2.92, ROOF_Y + 3.07));
       add(planBox(hedgeMat, [gx - gw + 3, gx + gw], [gy - gd, gy - gd + 0.6], ROOF_Y + 0.25, ROOF_Y + 0.85));
       add(planBox(hedgeMat, [gx - gw + 3, gx + gw], [gy + gd - 0.6, gy + gd], ROOF_Y + 0.25, ROOF_Y + 0.85));
     }
@@ -434,9 +436,11 @@ export function buildCampus(renderer) {
       p.position.copy(W(rx, ROOF_Y + 4.23, ry));
       root.add(p);
     }
-    sign(27, BLOCKS.A.y[1] + 0.9, 0); // south face of A
-    sign(27, BLOCKS.E.y[0] - 0.9, Math.PI); // north face of E
-    sign(BLOCKS.D.x[1] + 0.9, 72, Math.PI / 2); // east face of spine
+    // mounted on the copper fins, whose fronts stand 0.65 m off the facade
+    const FIN = 0.68;
+    sign(27, BLOCKS.A.y[1] + FIN, 0); // south face of A
+    sign(27, BLOCKS.E.y[0] - FIN, Math.PI); // north face of E
+    sign(BLOCKS.D.x[1] + FIN, 72, Math.PI / 2); // east face of spine
   }
 
   // ---------- podium deck amenities (level 1 roof of ground floor) ----------
@@ -796,6 +800,7 @@ export function buildCampus(renderer) {
       basements.add(parked);
     }
     basements.visible = false;
+    basements.userData.belowGround = true; // the four basement levels are meant to be under the ground
     root.add(basements);
   }
 
@@ -885,6 +890,8 @@ export function buildCampus(renderer) {
       const car = planBox(carMat, [x0 + 0.25, x1 - 0.25], [y0 + 0.25, y1 - 0.25], 0, 2.5);
       const start = stops[Math.floor(rnd() * stops.length)];
       car.position.y = start + 1.25;
+      car.userData.floats = true; // hangs on its ropes inside the shaft
+      car.userData.belowGround = true; // and serves the basements down to B4
       liftGroup.add(car);
       liftExtras.push(car);
       liftCars.push({ car, y: start, target: start, wait: rnd() * 4, speed: 3 + rnd() * 1.5, stops, rnd });

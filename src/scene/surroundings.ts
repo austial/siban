@@ -305,9 +305,20 @@ export function buildSurroundings(data: CityData, opts: SurroundOptions = {}) {
     const cum = [0];
     for (let i = 1; i < r.p.length; i++) cum.push(cum[i - 1] + Math.hypot(r.p[i][0] - r.p[i - 1][0], r.p[i][1] - r.p[i - 1][1]));
     const len = cum[cum.length - 1];
-    if (len > 60) lanes.push({ pts: r.p, cum, len, w: r.w });
+    if (len > 2) lanes.push({ pts: r.p, cum, len, w: r.w });
   }
   const totalLen = lanes.reduce((s, l) => s + l.len, 0);
+  // road graph: OSM ways that meet share an end node, so a car at the end of one way drives on
+  // into a way that starts or ends there (or turns round at a dead end) instead of respawning
+  const endKey = ([x, z]: XZ) => `${Math.round(x)},${Math.round(z)}`;
+  const atEnd = new Map<string, { lane: number; start: boolean }[]>();
+  lanes.forEach((l, i) => {
+    for (const start of [true, false]) {
+      const k = endKey(start ? l.pts[0] : l.pts[l.pts.length - 1]);
+      if (!atEnd.has(k)) atEnd.set(k, []);
+      atEnd.get(k)!.push({ lane: i, start });
+    }
+  });
   let cseed = 3;
   const crnd = () => { cseed = (cseed * 16807) % 2147483647; return cseed / 2147483647; };
   const pickLane = () => {
@@ -317,7 +328,8 @@ export function buildSurroundings(data: CityData, opts: SurroundOptions = {}) {
   };
   const carCount = lanes.length ? opts.carCount ?? 160 : 0;
   const cars = Array.from({ length: carCount }, () => {
-    const lane = pickLane();
+    let lane = pickLane();
+    while (lanes[lane].len < 60 && lanes.length > 1) lane = pickLane(); // start on a real stretch of road
     return { lane, s: crnd() * lanes[lane].len, dir: crnd() < 0.5 ? 1 : -1, speed: 8 + crnd() * 8 };
   });
   let carMesh: THREE.InstancedMesh | null = null;
@@ -336,9 +348,18 @@ export function buildSurroundings(data: CityData, opts: SurroundOptions = {}) {
       let l = lanes[c.lane];
       c.s += c.dir * c.speed * dt;
       if (c.s < 0 || c.s > l.len) {
-        c.lane = pickLane(); l = lanes[c.lane];
-        c.dir = crnd() < 0.5 ? 1 : -1;
-        c.s = c.dir > 0 ? 0 : l.len;
+        const over = c.s < 0 ? -c.s : c.s - l.len;
+        const end = c.dir > 0 ? l.pts[l.pts.length - 1] : l.pts[0];
+        const next = (atEnd.get(endKey(end)) || []).filter((e) => e.lane !== c.lane);
+        if (next.length) {
+          const e = next[Math.floor(crnd() * next.length)];
+          c.lane = e.lane; l = lanes[c.lane];
+          c.dir = e.start ? 1 : -1; // drive away from the shared node
+          c.s = e.start ? Math.min(over, l.len) : Math.max(0, l.len - over);
+        } else {
+          c.dir = -c.dir; // dead end (or the edge of the modelled area): turn round
+          c.s = c.dir > 0 ? Math.min(over, l.len) : Math.max(0, l.len - over);
+        }
       }
       let k = 1;
       while (k < l.cum.length - 1 && l.cum[k] < c.s) k++;

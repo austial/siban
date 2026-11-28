@@ -206,6 +206,7 @@ export function createCityMap(container: HTMLElement, data: CityData, hooks: Cit
   const beamMat = track(new THREE.MeshBasicMaterial({ color: 0x5fdcff, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending }));
   const beam = new THREE.Mesh(track(new THREE.CylinderGeometry(4, 4, 420, 24, 1, true)), beamMat);
   beam.position.set(0, ROOF_Y + 210, 0);
+  beam.userData.floats = true; // a light beam above the roof
   scene.add(beam);
 
   // ---------- labels ----------
@@ -417,6 +418,11 @@ export function createCityMap(container: HTMLElement, data: CityData, hooks: Cit
     renderer.render(scene, camera);
   }
   loop();
+  // DEV: target for the verify-3d checker (src/dev/check3d.ts)
+  if (import.meta.env.DEV) (window.__check3dTargets ??= new Map()).set('city', () => ({
+    scene, camera, renderer, controls, labels: labelLayer, groundY: 0,
+    render: () => { controls.update(); updateLabels(); renderer.render(scene, camera); },
+  }));
 
   return {
     goto,
@@ -427,6 +433,7 @@ export function createCityMap(container: HTMLElement, data: CityData, hooks: Cit
     focus() { nav.focus(); },
     dispose() {
       disposed = true;
+      if (import.meta.env.DEV) window.__check3dTargets?.delete('city');
       cancelAnimationFrame(raf);
       ro.disconnect(); io.disconnect();
       dom.removeEventListener('pointerdown', onPointerDown);
