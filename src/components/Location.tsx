@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
+import Icon from './Icon';
 import { PROJECT } from '../data/project';
 
 const SITE_PIN: [number, number] = [23.1585, 72.6935]; // approximate — near GIFT City East Gate
@@ -50,7 +51,7 @@ export default function Location() {
             {CONNECT.map(([k, v]) => <li key={k}><span>{k}</span><b>{v}</b></li>)}
           </ul>
           <p className="fine">Distances are approximate and the map pin shows the approximate location — please confirm with the sales team.</p>
-          <address>{PROJECT.address}</address>
+          <address><Icon name="pin" size={16} /><span>{PROJECT.address}</span></address>
         </div>
         <div className="map" ref={mapEl} role="region" aria-label="Map of GIFT City showing Siban" />
       </div>

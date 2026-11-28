@@ -28,6 +28,7 @@ const src = (k: string) => (k.includes('/') ? `/img/${k}.webp` : `/img/renders/$
 
 export default function Gallery() {
   const { openLightbox } = useUI();
+  const set = GALLERY.map(([k, cap]) => ({ src: src(k), cap: `${cap} · artist’s impression` }));
   return (
     <section className="section gallery" id="gallery">
       <div className="wrap">
@@ -38,7 +39,8 @@ export default function Gallery() {
             <button
               className={`g-item${i % 5 === 0 ? ' wide' : ''}`}
               key={k}
-              onClick={() => openLightbox(src(k), `${cap} · artist’s impression`)}
+              onClick={() => openLightbox(src(k), `${cap} · artist’s impression`, set)}
+              aria-label={`Open image: ${cap}`}
             >
               <img src={src(k)} alt={cap} loading="lazy" />
               <span>{cap}</span>

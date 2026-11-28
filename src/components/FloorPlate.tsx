@@ -40,7 +40,7 @@ export default function FloorPlate({ floor, selectedId, onPick }: Props) {
       <text className="flabel" x={72} y={-1} textAnchor="middle">C</text>
       <text className="flabel" x={96} y={-1} textAnchor="middle">B</text>
       <text className="flabel" x={133} y={-1} textAnchor="middle">A</text>
-      <text className="fnorth" x={-2} y={61}>◀ N</text>
+      <text className="fnorth" x={-2} y={61}>N</text>
     </svg>
   );
 }

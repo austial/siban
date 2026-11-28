@@ -23,14 +23,17 @@ export default function About() {
       </div>
       <div className="wrap three-col features">
         <article className="feature">
+          <span className="num">01</span>
           <h3>A walk-to-work city</h3>
           <p>GIFT City is a planned 3,300+ acre metropolis with district cooling, underground utility tunnels, automated waste collection and 24/7 power — the infrastructure Siban plugs straight into.</p>
         </article>
         <article className="feature">
+          <span className="num">02</span>
           <h3>Built green</h3>
           <p>An IGBC Platinum-rated project: 30–50% lower water use through recycling and efficient fixtures, 20–30% lower common-area energy through solar, high-performance windows and roof gardens that keep the heat out.</p>
         </article>
         <article className="feature">
+          <span className="num">03</span>
           <h3>In Vastu harmony</h3>
           <p>Planned with Vastu consultant Shri Santosh Guru of Mahavidhya, so the spaces balance energy, light and function — wellness reimagined, from layout to orientation.</p>
         </article>

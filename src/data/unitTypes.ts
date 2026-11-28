@@ -5,11 +5,11 @@
 import type { Category, CategoryInfo, UnitType } from './types';
 
 export const CATEGORY: Record<Category, CategoryInfo> = {
-  studio: { label: 'Studio', color: '#7cc8ea' },
-  '1bhk': { label: '1 BHK', color: '#3a9bd9' },
-  '2bhk': { label: '2 BHK', color: '#2b66b0' },
-  '25bhk': { label: '2.5 BHK', color: '#6a58d0' },
-  ph: { label: 'Penthouse', color: '#c26a3f' },
+  studio: { label: 'Studio', color: '#8cc2b6' },
+  '1bhk': { label: '1 BHK', color: '#7fa6d6' },
+  '2bhk': { label: '2 BHK', color: '#a99bd8' },
+  '25bhk': { label: '2.5 BHK', color: '#d8b27c' },
+  ph: { label: 'Penthouse', color: '#d9846c' },
 };
 
 const t = (

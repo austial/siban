@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Verse } from '../data/types';
 import { useUI } from '../ui/ui';
+import Icon from './Icon';
 
 export default function VersePanel({ verse }: { verse: Verse }) {
   const { openEnquiry, openLightbox } = useUI();
@@ -13,13 +14,13 @@ export default function VersePanel({ verse }: { verse: Verse }) {
   return (
     <div style={{ '--c': verse.color } as React.CSSProperties}>
       <div className="p-verse-img p-gallery">
-        <button className="p-gallery-main" onClick={() => openLightbox(cur.src, `${cur.caption} · artist’s impression`)} aria-label={`Enlarge: ${cur.caption}`}>
+        <button className="p-gallery-main" onClick={() => openLightbox(cur.src, `${cur.caption} · artist’s impression`, photos.map((p) => ({ src: p.src, cap: `${p.caption} · artist’s impression` })))} aria-label={`Enlarge: ${cur.caption}`}>
           <img src={cur.src} alt={cur.caption} loading="lazy" />
         </button>
         {photos.length > 1 && (
           <>
-            <button className="p-gallery-nav prev" onClick={() => step(-1)} aria-label="Previous photo">‹</button>
-            <button className="p-gallery-nav next" onClick={() => step(1)} aria-label="Next photo">›</button>
+            <button className="p-gallery-nav prev" onClick={() => step(-1)} aria-label="Previous photo"><Icon name="chevronLeft" size={16} /></button>
+            <button className="p-gallery-nav next" onClick={() => step(1)} aria-label="Next photo"><Icon name="chevronRight" size={16} /></button>
             <span className="p-gallery-count">{i + 1} / {photos.length}</span>
           </>
         )}

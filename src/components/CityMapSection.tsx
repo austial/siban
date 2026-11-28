@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Icon from './Icon';
 import { createCityMap, type BuildingInfo, type CityMap, type CityPreset, type CityData } from '../city/city';
 
 const PRESETS: [CityPreset, string, string][] = [
@@ -128,10 +129,10 @@ export default function CityMapSection() {
             ))}
           </div>
           <div className="seg">
-            <button onClick={toggleLabels} aria-pressed={labels} title="Labels (L)">Labels</button>
-            <button onClick={toggleDusk} aria-pressed={dusk} title="Day / dusk (N)">{dusk ? '☾ Dusk' : '☀ Day'}</button>
-            <button onClick={() => setHelp((h) => !h)} aria-pressed={help} title="Keyboard guide (H)">⌨ Keys</button>
-            <button onClick={fullscreen} title="Full screen">⤢</button>
+            <button onClick={toggleLabels} aria-pressed={labels} title="Labels (L)"><Icon name="tag" /><span className="lbl">Labels</span></button>
+            <button onClick={toggleDusk} aria-pressed={dusk} title="Day / dusk (N)"><Icon name={dusk ? 'moon' : 'sun'} /><span className="lbl">{dusk ? 'Dusk' : 'Day'}</span></button>
+            <button onClick={() => setHelp((h) => !h)} aria-pressed={help} title="Keyboard guide (H)" aria-label="Keyboard guide"><Icon name="keyboard" /></button>
+            <button onClick={fullscreen} title="Full screen" aria-label="Full screen"><Icon name="expand" /></button>
           </div>
         </div>
 
@@ -143,7 +144,7 @@ export default function CityMapSection() {
 
         {help && (
           <div className="citymap-help" role="dialog" aria-label="Keyboard guide">
-            <button className="xp-panel-close" aria-label="Close guide" onClick={() => { setHelp(false); mapRef.current?.focus(); }}>×</button>
+            <button className="xp-panel-close" aria-label="Close guide" onClick={() => { setHelp(false); mapRef.current?.focus(); }}></button>
             <h3>Keyboard guide</h3>
             <dl>{KEYS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
             <p className="fine">Mouse: drag to orbit, right-drag to pan, scroll to zoom. Touch: one finger orbits, two fingers pan and pinch.</p>
@@ -152,13 +153,13 @@ export default function CityMapSection() {
 
         {selected && (
           <div className={`citymap-card${selected.siban ? ' is-siban' : ''}`}>
-            <button className="xp-panel-close" aria-label="Close" onClick={() => setSelected(null)}>×</button>
+            <button className="xp-panel-close" aria-label="Close" onClick={() => setSelected(null)}></button>
             {selected.siban ? (
               <>
-                <img src="/img/logo.png" alt="siban" className="citymap-card-logo" />
+                <img src="/img/logo-w.png" alt="siban" className="citymap-card-logo" />
                 <p>Plot 46 K &amp; L, DTA-GIFT City · Shram Marg, near the East Gate</p>
                 <p className="muted">Five connected blocks · G+35 · about {selected.height} m tall</p>
-                <button className="btn btn-primary btn-block" onClick={openSiban}>Explore Siban in 3D →</button>
+                <button className="btn btn-primary btn-block" onClick={openSiban}>Explore Siban in 3D<Icon name="arrowRight" size={15} /></button>
               </>
             ) : (
               <>

@@ -91,5 +91,9 @@ Keyboard (click the model first): tap **Space** to switch between the building a
 - **Home count** comes out ~1,667 vs the "~1,600" on siban.co.in. On refuge floors (8, 13, 18, 28, 33) the homes E-12, A-03, D-07, D-10 and B-02 are replaced by refuge areas, as in the refuge plans (`REFUGE_EXCLUDE` in `layout.ts`).
 - **Map pin and distances** (`src/components/Location.tsx`) are approximate.
 - **Exterior 3D model** is procedural (from 2D plans), close to the renders but stylised; an architect glTF can replace the procedural towers in `buildCampus()` while keeping the block rectangles for picking. The building (≈ 140 m long) slightly overruns the OSM plot outline (≈ 131 m) at the north and south ends.
-- **Fonts** Inter + Poppins stand in for the brand's Zolina / Scandia.
+- **Fonts**: Cormorant Garamond (display) and Inter (UI) stand in for the brand's Zolina / Scandia; Poppins is still loaded because the 3D shop and plate signs are drawn with it.
+
+## Website UI
+
+Dark, gradient-free theme in `src/styles.css`: tokens on `:root` (layered surfaces, hairline borders, one copper accent `--accent` taken from the crown). Icons are one SVG line set in `src/components/Icon.tsx`. Dialogs move focus in, keep Tab inside and return focus on close; the lightbox steps through a set with ← / →; the header highlights the section in view; motion is turned off under `prefers-reduced-motion`.
 - The two large ported engine files (`campus.ts`, `explorer.ts`) are typed loosely (from the original JS); `npm run build` compiles via oxc without a strict `tsc` gate.

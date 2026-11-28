@@ -8,6 +8,7 @@ import { useUI } from '../ui/ui';
 import UnitPanel from './UnitPanel';
 import FloorPanel from './FloorPanel';
 import VersePanel from './VersePanel';
+import Icon from './Icon';
 
 type Sel =
   | { kind: 'unit'; unit: Unit }
@@ -185,34 +186,36 @@ export default function ExplorerSection() {
   return (
     <section className={`explorer${introMin ? ' intro-min' : ''}${focused ? ' kbd-focus' : ''}`} id="explore" aria-label="Interactive 3D model of Siban">
       <div className={`xp-stage${spaceHeld ? ' panning' : ''}`} ref={stageRef} />
-      {loading && <div className="xp-loading" id="xp-loading"><div className="spinner" /><span>Building the multiverse…</span></div>}
+      {loading && <div className="xp-loading" id="xp-loading"><div className="spinner" /><span>Loading the 3D model…</span></div>}
 
       <div className={`xp-intro${introMin ? ' min' : ''}`}>
         <p className="eyebrow">DTA-GIFT City · Gandhinagar</p>
         <h1>The Multiverse<br /><em>of Lifestyle</em></h1>
         <p className="lede">Five connected blocks, G+35 storeys, studios to duplex penthouses. Turn the model, then click any home, floor or amenity.</p>
         <div className="xp-intro-actions">
-          <button className="btn btn-primary" onClick={toggleTour}>▶ Take the tour</button>
-          <a className="btn btn-ghost" href="#residences">Browse homes</a>
+          <button className="btn btn-primary" onClick={toggleTour}><Icon name="play" size={15} />Take the tour</button>
+          <a className="btn btn-ghost" href="#residences">Browse homes<Icon name="arrowRight" size={15} /></a>
         </div>
-        <button className="xp-intro-close" aria-label="Toggle introduction" onClick={() => setIntroMin((m) => !m)}>{introMin ? '+' : '−'}</button>
+        <button className="xp-intro-close" aria-label={introMin ? 'Expand introduction' : 'Collapse introduction'} aria-expanded={!introMin} onClick={() => setIntroMin((m) => !m)}><Icon name={introMin ? 'plus' : 'minus'} size={15} /></button>
       </div>
 
       <div className="xp-toolbar" role="toolbar" aria-label="3D view controls">
         <div className="seg">
           {VIEWS.map(([v, label, title]) => (
-            <button key={v} title={title} onClick={() => setView(v)}>{label}</button>
+            <button key={v} title={title} aria-label={title} onClick={() => setView(v)}>{v === 'home' ? <Icon name="home" /> : label}</button>
           ))}
         </div>
         <div className="seg">
-          <button onClick={toggleTime} aria-pressed={mode === 'dusk'} title="Toggle day / dusk"><span className="ico">{mode === 'dusk' ? '☾' : '☀'}</span><span className="lbl">{mode === 'dusk' ? 'Dusk' : 'Day'}</span></button>
-          <button onClick={toggleTour} className={touring ? 'on' : ''} title="Guided amenity tour">▶ Tour</button>
-          <button onClick={toggleHotspots} aria-pressed={hotspots} title="Show amenity hotspots">✦ Amenities</button>
-          <button onClick={toggleBasements} aria-pressed={basements} title="Show 4 basement levels">B1–B4</button>
-          <button onClick={toggleLifts} aria-pressed={lifts} title="Show the lift cores only (K)">⇅ Lifts</button>
-          <button onClick={() => document.getElementById('giftcity-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} title="See Siban in the GIFT City 3D map">🗺 City</button>
-          <button onClick={() => { setHelp((h) => !h); xpRef.current?.focus(); }} aria-pressed={help} title="Keyboard guide (H)">⌨</button>
-          <button onClick={fullscreen} title="Full screen">⤢</button>
+          <button onClick={toggleTime} aria-pressed={mode === 'dusk'} title="Switch day / dusk (N)"><Icon name={mode === 'dusk' ? 'moon' : 'sun'} /><span className="lbl">{mode === 'dusk' ? 'Dusk' : 'Day'}</span></button>
+          <button onClick={toggleTour} aria-pressed={touring} title={touring ? 'Stop the tour (T)' : 'Guided amenity tour (T)'}><Icon name={touring ? 'stop' : 'play'} /><span className="lbl">{touring ? 'Stop' : 'Tour'}</span></button>
+          <button onClick={toggleHotspots} aria-pressed={hotspots} title="Amenity hotspots (L)"><Icon name="sparkle" /><span className="lbl">Amenities</span></button>
+          <span className="seg-sep" aria-hidden="true" />
+          <button onClick={toggleBasements} aria-pressed={basements} title="Basements B1–B4 (B)"><Icon name="layers" /><span className="lbl">Basements</span></button>
+          <button onClick={toggleLifts} aria-pressed={lifts} title="Lift cores only (K)"><Icon name="lift" /><span className="lbl">Lifts</span></button>
+          <button onClick={() => document.getElementById('giftcity-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} title="See Siban in the GIFT City 3D map"><Icon name="map" /><span className="lbl">City</span></button>
+          <span className="seg-sep" aria-hidden="true" />
+          <button onClick={() => { setHelp((h) => !h); xpRef.current?.focus(); }} aria-pressed={help} title="Keyboard guide (H)" aria-label="Keyboard guide"><Icon name="keyboard" /></button>
+          <button onClick={fullscreen} title="Full screen" aria-label="Full screen"><Icon name="expand" /></button>
         </div>
       </div>
 
@@ -250,7 +253,7 @@ export default function ExplorerSection() {
       </div>
       {help && (
         <div className="citymap-help xp-help" role="dialog" aria-label="Keyboard guide">
-          <button className="xp-panel-close" aria-label="Close guide" onClick={() => { setHelp(false); xpRef.current?.focus(); }}>×</button>
+          <button className="xp-panel-close" aria-label="Close guide" onClick={() => { setHelp(false); xpRef.current?.focus(); }}></button>
           <h3>Keyboard guide</h3>
           <dl>{KEYS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
           <p className="fine">Mouse: drag to orbit, right-drag to pan, scroll to zoom, click a home or floor. Touch: one finger orbits, two fingers pan and pinch.</p>
@@ -262,7 +265,7 @@ export default function ExplorerSection() {
 
       {sel && (
         <aside className={`xp-panel${panelWide ? ' wide' : ''}`} aria-live="polite">
-          <button className="xp-panel-close" aria-label="Close panel" onClick={closePanel}>×</button>
+          <button className="xp-panel-close" aria-label="Close panel" onClick={closePanel}></button>
           <div className="xp-panel-body">
             {sel.kind === 'unit' && <UnitPanel unit={sel.unit} xp={xpRef.current!} />}
             {sel.kind === 'floor' && <FloorPanel floor={sel.floor} selectedUnitId={selUnitId} xp={xpRef.current!} />}
@@ -271,7 +274,7 @@ export default function ExplorerSection() {
         </aside>
       )}
 
-      <a className="scroll-cue" href="#about" aria-label="Scroll to discover">Discover Siban <span>↓</span></a>
+      <a className="scroll-cue" href="#about" aria-label="Scroll to discover Siban">Discover <span /></a>
     </section>
   );
 }

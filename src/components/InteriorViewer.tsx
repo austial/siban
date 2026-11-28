@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { UNIT_TYPES, CATEGORY, toSqft } from '../data/unitTypes';
+import Icon from './Icon';
 import { createInterior, type InteriorApi, type LevelView } from '../interior/interior';
 
 interface Props { typeId: string; label?: string; onClose: () => void }
@@ -46,7 +47,7 @@ export default function InteriorViewer({ typeId, label, onClose }: Props) {
             <small>{label ? type.name : `Block ${type.blocks}`} · 3D home view</small>
           </div>
         </div>
-        <button className="interior-close" onClick={onClose} aria-label="Close 3D view">×</button>
+        <button className="interior-close" onClick={onClose} aria-label="Close 3D view" title="Close (Esc)"><Icon name="close" /></button>
       </div>
 
       <div className="interior-toolbar">
@@ -59,9 +60,9 @@ export default function InteriorViewer({ typeId, label, onClose }: Props) {
           </div>
         )}
         <div className="seg">
-          <button onClick={() => apiRef.current?.reset()} title="Reset view">⟲ Reset</button>
-          <button className={showPlan ? 'on' : ''} onClick={() => setShowPlan((s) => !s)} title="Show the brochure plan">▦ Plan</button>
-          <button className={showRooms ? 'on' : ''} onClick={() => setShowRooms((s) => !s)} title="Room sizes">☰ Rooms</button>
+          <button onClick={() => apiRef.current?.reset()} title="Reset view"><Icon name="reset" /><span className="lbl">Reset</span></button>
+          <button aria-pressed={showPlan} onClick={() => setShowPlan((s) => !s)} title="Show the brochure plan"><Icon name="plan" /><span className="lbl">Plan</span></button>
+          <button aria-pressed={showRooms} onClick={() => setShowRooms((s) => !s)} title="Room sizes"><Icon name="list" /><span className="lbl">Rooms</span></button>
         </div>
       </div>
 

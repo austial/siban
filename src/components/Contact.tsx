@@ -1,6 +1,7 @@
 import { PROJECT } from '../data/project';
 import { waLink } from '../ui/enquiry';
 import { useUI } from '../ui/ui';
+import Icon from './Icon';
 import EnquiryForm from './EnquiryForm';
 
 export default function Contact() {
@@ -13,17 +14,17 @@ export default function Contact() {
           <h2>Step into the multiverse</h2>
           <p>Book a site visit or ask about a specific home. Our sales team replies on WhatsApp, phone or email.</p>
           <div className="contact-lines">
-            <a href={PROJECT.phoneHref}>{PROJECT.phone}</a>
-            <a href={`mailto:${PROJECT.email}`}>{PROJECT.email}</a>
-            <a href={waLink('Hello Siban team, I’d like to know more about Siban, GIFT City.')} target="_blank" rel="noopener">WhatsApp us</a>
+            <a href={PROJECT.phoneHref}><Icon name="phone" />{PROJECT.phone}<Icon name="arrowRight" size={16} className="go" /></a>
+            <a href={`mailto:${PROJECT.email}`}><Icon name="mail" />{PROJECT.email}<Icon name="arrowRight" size={16} className="go" /></a>
+            <a href={waLink('Hello Siban team, I’d like to know more about Siban, GIFT City.')} target="_blank" rel="noopener"><Icon name="whatsapp" />WhatsApp the sales team<Icon name="arrowRight" size={16} className="go" /></a>
           </div>
           <h3 className="mt">Brochures</h3>
           <div className="brochures">
             {PROJECT.brochures.map((b) => (
-              <button className="brochure" key={b.id} onClick={() => openEnquiry({ brochure: b.id })}>
+              <button className="brochure" key={b.id} aria-label={`Download ${b.title} (${b.size})`} onClick={() => openEnquiry({ brochure: b.id })}>
                 <span className="pdf">PDF</span>
                 <span><b>{b.title}</b><small>{b.desc} · {b.size}</small></span>
-                <span className="dl">↓</span>
+                <Icon name="download" className="dl" />
               </button>
             ))}
           </div>

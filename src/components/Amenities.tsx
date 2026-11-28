@@ -1,8 +1,10 @@
 import { VERSES } from '../data/verses';
+import Icon from './Icon';
 import { useUI } from '../ui/ui';
 
 export default function Amenities() {
   const { flyVerse, openLightbox } = useUI();
+  const photosOf = (v: (typeof VERSES)[number]) => (v.gallery.length ? v.gallery : [{ src: v.image, caption: v.name }]).map((g) => ({ src: g.src, cap: `${g.caption} · artist’s impression` }));
   const flyTo = (id: string) => {
     document.getElementById('explore')?.scrollIntoView({ behavior: 'smooth' });
     setTimeout(() => flyVerse(id), 450);
@@ -17,7 +19,7 @@ export default function Amenities() {
           {VERSES.map((v) => (
             <article className="verse-card" style={{ '--c': v.color } as React.CSSProperties} key={v.id}>
               <div className="verse-img">
-                <button className="verse-img-btn" onClick={() => openLightbox(v.image, `${v.name} · artist’s impression`)} aria-label={`Enlarge ${v.name} photo`}>
+                <button className="verse-img-btn" onClick={() => openLightbox(v.image, `${v.name} · artist’s impression`, photosOf(v))} aria-label={`Enlarge ${v.name} photo`}>
                   <img src={v.image} alt={v.name} loading="lazy" />
                 </button>
                 {v.gallery.length > 1 && <span className="verse-photos">{v.gallery.length} photos</span>}
@@ -25,7 +27,7 @@ export default function Amenities() {
               {v.gallery.length > 1 && (
                 <div className="verse-thumbs">
                   {v.gallery.map((g) => (
-                    <button key={g.src} onClick={() => openLightbox(g.src, `${g.caption} · artist’s impression`)} title={g.caption} aria-label={`Open photo: ${g.caption}`}>
+                    <button key={g.src} onClick={() => openLightbox(g.src, `${g.caption} · artist’s impression`, photosOf(v))} title={g.caption} aria-label={`Open photo: ${g.caption}`}>
                       <img src={g.src} alt="" loading="lazy" />
                     </button>
                   ))}
@@ -36,7 +38,7 @@ export default function Amenities() {
                 <h3>{v.tagline}</h3>
                 <p>{v.summary}</p>
                 <ul>{v.items.slice(0, 6).map((i) => <li key={i}>{i}</li>)}</ul>
-                <button className="btn btn-ghost sm" onClick={() => flyTo(v.id)}>Fly to it in 3D →</button>
+                <button className="btn btn-ghost sm" onClick={() => flyTo(v.id)}>Fly to it in 3D<Icon name="arrowRight" size={15} /></button>
               </div>
             </article>
           ))}

@@ -1,6 +1,7 @@
 import { UNIT_TYPES, CATEGORY } from '../data/unitTypes';
 import { PROJECT } from '../data/project';
 import { areaText } from '../ui/format';
+import Icon from './Icon';
 import { useUI } from '../ui/ui';
 
 const interestFor: Record<string, string> = { studio: 'Studio', '1bhk': '1 BHK', '2bhk': '2 BHK', '25bhk': '2.5 BHK', ph: 'Duplex penthouse' };
@@ -18,7 +19,7 @@ export default function UnitTypeModal({ typeId }: { typeId: string }) {
           <span className="type-modal-img-cap">Brochure plan · tap to enlarge</span>
         </button>
         <button className="btn btn-primary btn-block interior-cta" onClick={() => openInterior(t.id)}>
-          <span className="cube">◳</span> View this home in 3D
+          <Icon name="cube" size={16} />View this home in 3D
         </button>
       </div>
       <div>
@@ -34,7 +35,7 @@ export default function UnitTypeModal({ typeId }: { typeId: string }) {
           <tbody>{t.rooms.map(([r, s], i) => <tr key={i}><td>{r}</td><td>{s}</td></tr>)}</tbody>
         </table>
         <div className="p-actions row">
-          <button className="btn btn-primary" onClick={() => findIn3D(t.id)}>Find in 3D</button>
+          <button className="btn btn-primary" onClick={() => findIn3D(t.id)}><Icon name="eye" size={16} />Find in the building</button>
           <button className="btn btn-ghost" onClick={() => openEnquiry({ interest: interestFor[t.category] })}>Enquire</button>
         </div>
       </div>
