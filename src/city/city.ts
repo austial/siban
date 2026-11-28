@@ -4,6 +4,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildSurroundings, type CityData } from '../scene/surroundings';
 import { createKeyboardNav } from '../scene/keyboardNav';
+import { createSurfaceZoom } from '../scene/surfaceZoom';
 import * as T from '../scene/textures';
 import { MASSES, GROUND_H, PODIUM_H, ROOF_Y, REFUGE_FLOORS, floorBase } from '../data/layout';
 
@@ -66,7 +67,7 @@ export function createCityMap(container: HTMLElement, data: CityData, hooks: Cit
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
-  controls.minDistance = 60;
+  controls.minDistance = 8; // from the surface under the cursor (see surfaceZoom.ts)
   controls.maxDistance = 6500;
   controls.maxPolarAngle = Math.PI * 0.47;
   controls.screenSpacePanning = false;
@@ -344,6 +345,7 @@ export function createCityMap(container: HTMLElement, data: CityData, hooks: Cit
     onSpaceHold: (held) => hooks.onSpace?.(held),
     onFocusChange: (f) => hooks.onFocusChange?.(f),
     onInteract: interrupt,
+    zoom: (a) => zoom.zoomBy(a),
     onKey: (code) => {
       if (PRESET_KEYS[code]) { goto(PRESET_KEYS[code]); return true; }
       if (code === 'KeyL') { setLabels(!labelsOn); return true; }
@@ -368,7 +370,14 @@ export function createCityMap(container: HTMLElement, data: CityData, hooks: Cit
   dom.addEventListener('pointermove', onPointerMove);
   dom.addEventListener('pointerup', onPointerUp);
   dom.addEventListener('pointerleave', onLeave);
-  dom.addEventListener('wheel', interrupt, { passive: true });
+  // scroll / pinch / Z-X zoom toward the surface under the pointer
+  const zoom = createSurfaceZoom({
+    camera, controls, dom, scene,
+    surfaces: () => [...sibanPick, sideMesh, capMesh, ground],
+    groundY: 0, groundClearance: 2,
+    bounds: { minX: -5000, maxX: 3500, minZ: -4000, maxZ: 4000 },
+    onInteract: interrupt,
+  });
 
   function setLabels(on: boolean) { labelsOn = on; hooks.onLabels?.(on); }
 
@@ -402,6 +411,10 @@ export function createCityMap(container: HTMLElement, data: CityData, hooks: Cit
       if (anim.t >= 1) anim = null;
     }
     nav.update(dt);
+    zoom.update(dt);
+    // near plane follows the zoom: close-ups at street level stay sharp
+    const nearWanted = Math.max(0.5, Math.min(2, controls.getDistance() * 0.02));
+    if (Math.abs(camera.near - nearWanted) / camera.near > 0.15) { camera.near = nearWanted; camera.updateProjectionMatrix(); }
     sur.update(dt);
     controls.update();
     if (pendingHover && !down) {
@@ -434,6 +447,7 @@ export function createCityMap(container: HTMLElement, data: CityData, hooks: Cit
     dispose() {
       disposed = true;
       if (import.meta.env.DEV) window.__check3dTargets?.delete('city');
+      zoom.dispose();
       cancelAnimationFrame(raf);
       ro.disconnect(); io.disconnect();
       dom.removeEventListener('pointerdown', onPointerDown);

@@ -22,6 +22,8 @@ export interface KeyNavOptions {
   onFocusChange?: (focused: boolean) => void;
   /** called whenever the user starts moving (cancel fly-to animations, tours…) */
   onInteract?: () => void;
+  /** zoom handler (log-distance step, + = in); defaults to changing the orbit radius */
+  zoom?: (amount: number) => void;
 }
 
 const MOVE = new Set([
@@ -91,6 +93,7 @@ export function createKeyboardNav(o: KeyNavOptions) {
   const right = new THREE.Vector3();
   const mv = new THREE.Vector3();
 
+  let zoomLater = 0;
   function update(dt: number) {
     if (!keys.size) return;
     const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 2.6 : 1;
@@ -116,12 +119,18 @@ export function createKeyboardNav(o: KeyNavOptions) {
     if (keys.has('KeyE')) sph.theta -= 1.3 * dt * fast;
     if (keys.has('KeyR')) sph.phi -= 0.8 * dt;
     if (keys.has('KeyF')) sph.phi += 0.8 * dt;
-    if (keys.has('KeyZ') || keys.has('Equal') || keys.has('NumpadAdd')) sph.radius *= 1 - 1.4 * dt * fast;
-    if (keys.has('KeyX') || keys.has('Minus') || keys.has('NumpadSubtract')) sph.radius *= 1 + 1.4 * dt * fast;
+    const zin = keys.has('KeyZ') || keys.has('Equal') || keys.has('NumpadAdd');
+    const zout = keys.has('KeyX') || keys.has('Minus') || keys.has('NumpadSubtract');
+    if (o.zoom) { if (zin !== zout) zoomLater = (zin ? 1 : -1) * 1.5 * dt * fast; }
+    else {
+      if (zin) sph.radius *= 1 - 1.4 * dt * fast;
+      if (zout) sph.radius *= 1 + 1.4 * dt * fast;
+    }
     sph.phi = THREE.MathUtils.clamp(sph.phi, 0.12, controls.maxPolarAngle);
     sph.radius = THREE.MathUtils.clamp(sph.radius, controls.minDistance, controls.maxDistance);
     off.setFromSpherical(sph);
     camera.position.copy(controls.target).add(off);
+    if (zoomLater) { o.zoom!(zoomLater); zoomLater = 0; }
   }
 
   return {

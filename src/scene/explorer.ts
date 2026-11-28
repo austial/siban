@@ -9,6 +9,7 @@ import {
 import { VERSES, TOUR } from '../data/verses';
 import { UNIT_TYPES } from '../data/unitTypes';
 import { createKeyboardNav } from './keyboardNav';
+import { createSurfaceZoom } from './surfaceZoom';
 import { buildPlanModel, loadPlan, loadPlanTexture } from '../interior/planModel';
 
 const OUT = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
@@ -54,7 +55,7 @@ export function createExplorer(container, hooks = {}) {
   controls.target.set(...PRESETS.home.target);
   controls.enableDamping = true;
   controls.dampingFactor = 0.07;
-  controls.minDistance = 3; // close enough to read a shop sign or look into a home
+  controls.minDistance = 1.2; // from the surface under the cursor: read a shop sign, look into a home
   controls.maxDistance = 2400;
   controls.maxPolarAngle = Math.PI * 0.495;
   controls.zoomToCursor = true;
@@ -477,7 +478,15 @@ export function createExplorer(container, hooks = {}) {
   // ---------- idle auto-rotate ----------
   let lastInteract = performance.now();
   function interact() { lastInteract = performance.now(); controls.autoRotate = false; if (anim) anim = null; if (tour) stopTour(); }
-  renderer.domElement.addEventListener('wheel', interact, { passive: true });
+  // scroll / pinch / Z-X zoom toward the surface under the pointer (see surfaceZoom.ts)
+  let surroundMeshes = [];
+  const zoom = createSurfaceZoom({
+    camera, controls, dom: renderer.domElement, scene,
+    surfaces: () => [...campus.pickables, campus.ground, ...surroundMeshes],
+    groundY: 0,
+    bounds: { minX: -3000, maxX: 3000, minZ: -3000, maxZ: 3000 },
+    onInteract: interact,
+  });
   let autoRotateEnabled = true;
 
   // ---------- structural views: basements, lifts, a selected home ----------
@@ -546,6 +555,7 @@ export function createExplorer(container, hooks = {}) {
     onSpaceHold: (held) => hooks.onSpace?.(held),
     onFocusChange: (f) => hooks.onFocusChange?.(f),
     onInteract: interact,
+    zoom: (a) => zoom.zoomBy(a),
     onKey: (code) => {
       if (VIEW_KEYS[code]) { if (basementsOn) setBasements(false); if (liftsOn) setLifts(false); setView2(VIEW_KEYS[code]); return true; }
       if (code === 'PageUp' || code === 'BracketRight') { stepFloor(1); return true; }
@@ -577,6 +587,7 @@ export function createExplorer(container, hooks = {}) {
     .then((data) => {
       if (disposed) return;
       const sur = campus.attachSurroundings(data);
+      surroundMeshes = [sur.sideMesh, sur.capMesh];
       for (const l of sur.labels) {
         const el = document.createElement('div');
         el.className = `xp-ctx k-${l.kind}${l.approx ? ' is-approx' : ''}${l.kind === 'area' ? ` a-${l.sub}` : ''}`;
@@ -633,6 +644,7 @@ export function createExplorer(container, hooks = {}) {
     }
     if (autoRotateEnabled && !anim && !tour && !selected && performance.now() - lastInteract > 14000) controls.autoRotate = true;
     nav.update(dt);
+    zoom.update(dt);
     controls.update();
     // near plane follows the zoom: close-ups stay sharp, distant views keep depth precision
     const nearWanted = Math.max(0.2, Math.min(2, controls.getDistance() * 0.01));
@@ -674,6 +686,7 @@ export function createExplorer(container, hooks = {}) {
     dispose() {
       disposed = true;
       if (import.meta.env.DEV) window.__check3dTargets?.delete('explorer');
+      zoom.dispose();
       cancelAnimationFrame(rafId);
       hideHome();
       planTex.forEach((t) => t.dispose());

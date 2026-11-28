@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createSurfaceZoom } from '../scene/surfaceZoom';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { UnitType } from '../data/types';
 import { buildPlanModel, loadPlan, loadPlanTexture, SLAB, WALL_H, type PlanData } from './planModel';
@@ -43,13 +44,16 @@ export function createInterior(container: HTMLElement, type: UnitType): Interior
   orbit.enableDamping = true;
   orbit.dampingFactor = 0.08;
   orbit.maxPolarAngle = Math.PI * 0.47;
-  orbit.minDistance = 2.5;
+  orbit.minDistance = 1; // from the surface under the cursor (see surfaceZoom.ts)
   orbit.maxDistance = 70;
   orbit.screenSpacePanning = true;
   orbit.zoomToCursor = true;
 
   const world = new THREE.Group();
   scene.add(world);
+  // scroll / pinch zoom toward the surface under the pointer
+  const worldMeshes = () => { const l: THREE.Object3D[] = []; world.traverse((m) => { if ((m as THREE.Mesh).isMesh) l.push(m); }); return l; };
+  const zoom = createSurfaceZoom({ camera, controls: orbit, dom: renderer.domElement, scene, surfaces: worldMeshes, groundY: 0, groundClearance: 0.3 });
 
   // ---- lights ----
   scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc6b8, 1.15));
@@ -136,7 +140,7 @@ export function createInterior(container: HTMLElement, type: UnitType): Interior
     const dir = new THREE.Vector3(0.32, 1.9, 0.8).normalize();
     camera.position.copy(c).addScaledVector(dir, dist);
     orbit.target.copy(c);
-    orbit.maxDistance = Math.max(40, dist * 2.5);
+    orbit.maxDistance = Math.max(60, dist * 4);
     orbit.update();
     // shadow camera around the visible model
     const r = span * 0.75 + 2;
@@ -168,9 +172,11 @@ export function createInterior(container: HTMLElement, type: UnitType): Interior
   if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__interior = { camera, orbit, render: () => { orbit.update(); renderer.render(scene, camera); } };
   const v = new THREE.Vector3();
   let raf = 0;
+  const clock = new THREE.Clock();
   function loop() {
     if (disposed) return;
     raf = requestAnimationFrame(loop);
+    zoom.update(Math.min(clock.getDelta(), 0.05));
     orbit.update();
     renderer.render(scene, camera);
     if (labels.length) {
@@ -202,6 +208,7 @@ export function createInterior(container: HTMLElement, type: UnitType): Interior
     dispose() {
       disposed = true;
       if (import.meta.env.DEV) window.__check3dTargets?.delete('interior');
+      zoom.dispose();
       cancelAnimationFrame(raf);
       ro.disconnect();
       orbit.dispose();
