@@ -313,3 +313,97 @@ export function cityFacadeTextures() {
   }
   return { map: tex(c), emissiveMap: tex(e) };
 }
+
+// Shop fascia sign: white lettering on the grey fascia (as in the brochure's
+// retail renders). Returns { map, emissiveMap } so it glows at dusk.
+export function shopSignTexture(text, { serif = true } = {}) {
+  const W = 512, H = 96;
+  const [c, g] = canvas(W, H);
+  const [e, ge] = canvas(W, H);
+  g.fillStyle = '#585b63'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#4a4d55'; g.fillRect(0, H - 8, W, 8);
+  ge.fillStyle = '#000'; ge.fillRect(0, 0, W, H);
+  const face = serif ? 'Georgia, "Times New Roman", serif' : 'Poppins, Inter, sans-serif';
+  let size = 44;
+  g.font = `600 ${size}px ${face}`;
+  while (g.measureText(text).width > W - 60 && size > 18) { size -= 2; g.font = `600 ${size}px ${face}`; }
+  const font = `600 ${size}px ${face}`;
+  for (const [ctx, col] of [[g, '#ffffff'], [ge, '#ffffff']]) {
+    ctx.font = font; ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, W / 2, H / 2 + 2);
+  }
+  return { map: tex(c, { repeat: false }), emissiveMap: tex(e, { repeat: false }) };
+}
+
+// Block letter for the lobby entrances, lit, on a timber panel.
+export function blockLetterTexture(letter) {
+  const W = 256, H = 256;
+  const [c, g] = canvas(W, H);
+  const [e, ge] = canvas(W, H);
+  // timber battens
+  g.fillStyle = '#6b4128'; g.fillRect(0, 0, W, H);
+  for (let x = 0; x < W; x += 16) {
+    g.fillStyle = x % 32 ? '#7a4b2e' : '#5d3822';
+    g.fillRect(x, 0, 12, H);
+  }
+  ge.fillStyle = '#000'; ge.fillRect(0, 0, W, H);
+  for (const ctx of [g, ge]) {
+    ctx.font = '500 120px Poppins, Inter, sans-serif'; ctx.fillStyle = '#fff6e6';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(letter, W / 2, H / 2 + 6);
+  }
+  return { map: tex(c, { repeat: false }), emissiveMap: tex(e, { repeat: false }) };
+}
+
+// Timber batten cladding (lobby panels, retail corners), tileable.
+export function timberTexture() {
+  const W = 256, H = 256;
+  const [c, g] = canvas(W, H);
+  g.fillStyle = '#6b4128'; g.fillRect(0, 0, W, H);
+  for (let x = 0; x < W; x += 16) {
+    g.fillStyle = x % 32 ? '#7c4c2f' : '#603a23';
+    g.fillRect(x, 0, 12, H);
+    g.fillStyle = 'rgba(0,0,0,0.15)'; g.fillRect(x + 12, 0, 4, H);
+  }
+  return tex(c);
+}
+
+// Travertine stone cladding for the retail colonnade and lobby portals.
+export function travertineTexture() {
+  const W = 256, H = 256;
+  const [c, g] = canvas(W, H);
+  g.fillStyle = '#c9b597'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 160; i++) {
+    const y = rand() * H;
+    g.fillStyle = `rgba(${150 + rand() * 40},${125 + rand() * 30},${95 + rand() * 25},0.35)`;
+    g.fillRect(0, y, W, 1 + rand() * 2);
+  }
+  g.strokeStyle = 'rgba(90,70,50,0.35)'; g.lineWidth = 2;
+  for (let y = 0; y <= H; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  return tex(c);
+}
+
+// Small text sign (ramps, gates): white text on a dark plate, optional hazard border.
+export function plateSignTexture(text, { bg = '#1f2328', fg = '#ffd24a' } = {}) {
+  const W = 512, H = 128;
+  const [c, g] = canvas(W, H);
+  const [e, ge] = canvas(W, H);
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  ge.fillStyle = '#000'; ge.fillRect(0, 0, W, H);
+  let size = 58;
+  g.font = `700 ${size}px Poppins, Inter, sans-serif`;
+  while (g.measureText(text).width > W - 40 && size > 20) { size -= 2; g.font = `700 ${size}px Poppins, Inter, sans-serif`; }
+  for (const [ctx, col] of [[g, fg], [ge, fg]]) {
+    ctx.font = `700 ${size}px Poppins, Inter, sans-serif`; ctx.fillStyle = col;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, W / 2, H / 2 + 2);
+  }
+  return { map: tex(c, { repeat: false }), emissiveMap: tex(e, { repeat: false }) };
+}
+
+export function hazardTexture() {
+  const W = 128, H = 32;
+  const [c, g] = canvas(W, H);
+  g.fillStyle = '#f2b531'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#1d1f22';
+  for (let x = -32; x < W + 32; x += 24) { g.beginPath(); g.moveTo(x, H); g.lineTo(x + 12, H); g.lineTo(x + 28, 0); g.lineTo(x + 16, 0); g.fill(); }
+  return tex(c);
+}

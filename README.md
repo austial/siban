@@ -31,7 +31,7 @@ Both can be re-enabled in `vite.config.ts` if you drop the post-obfuscation mini
 | `src/main.tsx`, `src/App.tsx` | React entry and section composition |
 | `src/components/*` | Header, ExplorerSection (the 3D hero), About, Residences, Amenities, Gallery, Location, Team, Contact, Footer, panels, modals, EnquiryForm, **InteriorViewer** |
 | `src/ui/*` | Global modal/lightbox/interior/enquiry context, enquiry + formatting helpers |
-| `src/data/*.ts` | Typed project facts, the 36 unit types (areas + room schedules), the building layout (blocks A–E, ~1,690 generated homes), the Sibanverse amenities, shared types |
+| `src/data/*.ts` | Typed project facts, the 36 unit types (areas + room schedules), the building layout (blocks A–E, ~1,667 generated homes), the Sibanverse amenities, shared types |
 | `src/scene/*.ts` | Procedural 3D campus (`campus.ts`), explorer/camera/picking (`explorer.ts`), canvas textures (`textures.ts`) |
 | `src/interior/interior.ts` | Dollhouse engine — builds each home in 3D from its traced plan (`public/data/plans/*.json`, made by `scripts/trace_plans.py`) |
 | `public/img/*` | Logos, brochure plans, floor plans, renders |
@@ -76,11 +76,19 @@ Keyboard (click the model first): tap **Space** to switch between the building a
 
 - Keep imports of the city module **static**: the obfuscator rewrites string literals, which breaks dynamic `import()` paths in the production build.
 
+### Building exterior (from the brochure plans and renders)
+
+- **Entrances** (ground plan): the five double-height block lobbies on the east driveway at the plan positions, each with a glazed lobby, a lit timber panel with the block letter, a travertine portal, a canopy and planters (brochure lobby render). The 5 m basement exit and entry ramps and the site ENTRY / EXIT gates with a security cabin are at their plan positions too.
+- **Retail**: the west retail plaza is a recessed arcade; shops wrap the north, west and south faces with a grey fascia and travertine piers. **Shop names follow the brochure's retail renders (artist's impressions: Apple, Zara, McCafé, Lacoste, Pizza Hut, Adidas, Nescafé, …); the rest are shop types. Actual tenants are not confirmed** — change `SHOPS` in `campus.ts` when leasing is known.
+- **Refuge floors**: open planted refuge skywalks with steel trusses between the spine and Blocks E and A (east side), refuge bays at the block ends and the mid-spine refuge skywalk, per the refuge plans (8, 13, 18, 28, 33; skywalks also on skip floor 23).
+- **Crown**: copper vertical fins from above the 28th-floor refuge band (floors 29–35), as in the renders; roof gardens with pergolas and the wordmark on the lift machine rooms (aerial render).
+- **Photos**: every amenity universe has a gallery of brochure renders (`gallery` in `verses.ts`), shown in the 3D panel and on the amenity cards; extra renders live in `public/img/gallery/`.
+
 ## Verify before launch
 
 - **Unit position → type mapping** (`SLOTS` in `src/data/layout.ts`) is traced from the brochure key plans — check against the master unit sheet. Same for penthouse types per position.
 - **Availability**: every home shows *Available*; set `status` per unit when inventory is ready.
-- **Home count** comes out ~1,690 vs the "~1,600" on siban.co.in.
+- **Home count** comes out ~1,667 vs the "~1,600" on siban.co.in. On refuge floors (8, 13, 18, 28, 33) the homes E-12, A-03, D-07, D-10 and B-02 are replaced by refuge areas, as in the refuge plans (`REFUGE_EXCLUDE` in `layout.ts`).
 - **Map pin and distances** (`src/components/Location.tsx`) are approximate.
 - **Exterior 3D model** is procedural (from 2D plans), close to the renders but stylised; an architect glTF can replace the procedural towers in `buildCampus()` while keeping the block rectangles for picking. The building (≈ 140 m long) slightly overruns the OSM plot outline (≈ 131 m) at the north and south ends.
 - **Fonts** Inter + Poppins stand in for the brand's Zolina / Scandia.

@@ -38,6 +38,8 @@ export interface Verse {
   tagline: string;
   color: string;
   image: string;
+  /** artist's impressions from the brochure, shown as a gallery */
+  gallery: { src: string; caption: string }[];
   summary: string;
   items: string[];
   hotspot: { x: number; y: number; h: number };

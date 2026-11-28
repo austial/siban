@@ -2,7 +2,7 @@ import { VERSES } from '../data/verses';
 import { useUI } from '../ui/ui';
 
 export default function Amenities() {
-  const { flyVerse } = useUI();
+  const { flyVerse, openLightbox } = useUI();
   const flyTo = (id: string) => {
     document.getElementById('explore')?.scrollIntoView({ behavior: 'smooth' });
     setTimeout(() => flyVerse(id), 450);
@@ -16,7 +16,21 @@ export default function Amenities() {
         <div className="verse-grid">
           {VERSES.map((v) => (
             <article className="verse-card" style={{ '--c': v.color } as React.CSSProperties} key={v.id}>
-              <div className="verse-img"><img src={v.image} alt={v.name} loading="lazy" /></div>
+              <div className="verse-img">
+                <button className="verse-img-btn" onClick={() => openLightbox(v.image, `${v.name} · artist’s impression`)} aria-label={`Enlarge ${v.name} photo`}>
+                  <img src={v.image} alt={v.name} loading="lazy" />
+                </button>
+                {v.gallery.length > 1 && <span className="verse-photos">{v.gallery.length} photos</span>}
+              </div>
+              {v.gallery.length > 1 && (
+                <div className="verse-thumbs">
+                  {v.gallery.map((g) => (
+                    <button key={g.src} onClick={() => openLightbox(g.src, `${g.caption} · artist’s impression`)} title={g.caption} aria-label={`Open photo: ${g.caption}`}>
+                      <img src={g.src} alt="" loading="lazy" />
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="verse-body">
                 <p className="verse-name">The <b>{v.name}</b></p>
                 <h3>{v.tagline}</h3>

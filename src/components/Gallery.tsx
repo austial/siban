@@ -17,7 +17,14 @@ const GALLERY: [string, string][] = [
   ['terrace-night', 'The multiverse @ terrace'],
   ['retail-corner', 'Showrooms & retail'],
   ['tower-rain', 'Rising soon'],
+  ['gallery/entrance-lobby', 'Block entrances along the driveway'],
+  ['gallery/retail-strip', 'High-street retail arcade'],
+  ['gallery/gym', 'Gymnasium'],
+  ['gallery/sports-turf', 'Sports turf'],
+  ['gallery/meeting-room', 'Meeting room'],
+  ['gallery/stack-parking', 'Mechanical stack parking'],
 ];
+const src = (k: string) => (k.includes('/') ? `/img/${k}.webp` : `/img/renders/${k}.webp`);
 
 export default function Gallery() {
   const { openLightbox } = useUI();
@@ -31,9 +38,9 @@ export default function Gallery() {
             <button
               className={`g-item${i % 5 === 0 ? ' wide' : ''}`}
               key={k}
-              onClick={() => openLightbox(`/img/renders/${k}.webp`, `${cap} · artist’s impression`)}
+              onClick={() => openLightbox(src(k), `${cap} · artist’s impression`)}
             >
-              <img src={`/img/renders/${k}.webp`} alt={cap} loading="lazy" />
+              <img src={src(k)} alt={cap} loading="lazy" />
               <span>{cap}</span>
             </button>
           ))}

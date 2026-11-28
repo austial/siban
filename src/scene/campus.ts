@@ -13,7 +13,7 @@ export const W = (px, h, py) => new THREE.Vector3(px - CX, h, py - CZ);
 
 const L1 = GROUND_H; // top of ground floor (podium deck level)
 const L2 = GROUND_H + PODIUM_H; // first residential floor base
-const CROWN = floorBase(34);
+const CROWN = floorBase(29); // copper-fin crown above the 28th-floor refuge band (brochure renders)
 const PARAPET = ROOF_Y + 2.6;
 
 function uvBox(w, h, d, tw, th, yBase = 0, vRef = 0) {
@@ -104,20 +104,26 @@ export function buildCampus(renderer) {
   };
 
   // ---------- ground floor podium (retail) ----------
+  // Ground plan: shops wrap the north, west and south faces; along the west the
+  // shops 06–17 sit behind a covered retail plaza (an arcade ≈ 5 m deep).
   const env = { x: [1.3, 52.8], y: [1.8, 142.3] };
+  const ARCADE = { x: [1.3, 6.3], y: [26.9, 121.0] };
   {
-    const w = env.x[1] - env.x[0], d = env.y[1] - env.y[0];
-    const geo = uvBox(w, GROUND_H, d, 8, GROUND_H, 0, 0);
     const lobbyMat = clubMat;
-    const m = new THREE.Mesh(geo, [lobbyMat, retailMat, deckPave, charcoal, retailMat, retailMat]);
-    deckPave.map = setRepeat(deckPave.map, w / 6, d / 6);
-    m.position.copy(W((env.x[0] + env.x[1]) / 2, GROUND_H / 2, (env.y[0] + env.y[1]) / 2));
-    m.userData.kind = 'podium';
-    add(m, { pick: true });
-    // canopy band over retail
-    for (const [x, y] of [[[env.x[0] - 1.2, env.x[0]], env.y], [env.x, [env.y[0] - 1.2, env.y[0]]], [env.x, [env.y[1], env.y[1] + 1.2]]]) {
-      add(planBox(charcoal, x, y, GROUND_H - 0.9, GROUND_H - 0.55));
-    }
+    deckPave.map = setRepeat(deckPave.map, (env.x[1] - env.x[0]) / 6, (env.y[1] - env.y[0]) / 6);
+    const part = (x, y) => {
+      const w = x[1] - x[0], d = y[1] - y[0];
+      const m = new THREE.Mesh(uvBox(w, GROUND_H, d, 8, GROUND_H, 0, 0), [lobbyMat, retailMat, deckPave, charcoal, retailMat, retailMat]);
+      m.position.copy(W((x[0] + x[1]) / 2, GROUND_H / 2, (y[0] + y[1]) / 2));
+      m.userData.kind = 'podium';
+      add(m, { pick: true });
+    };
+    part([ARCADE.x[1], env.x[1]], env.y); // main podium behind the arcade line
+    part([env.x[0], ARCADE.x[1]], [env.y[0], ARCADE.y[0]]); // NW corner shop 18
+    part([env.x[0], ARCADE.x[1]], [ARCADE.y[1], env.y[1]]); // SW corner shop 05
+    // arcade: paved floor and its soffit (the first-floor deck above)
+    add(planBox(deckPave, ARCADE.x, ARCADE.y, -0.02, 0.06), { cast: false });
+    add(planBox(creamMat, ARCADE.x, ARCADE.y, GROUND_H - 0.5, GROUND_H));
   }
 
   // ---------- level 1 (clubverse + G+1 retail on the end bars) ----------
@@ -317,25 +323,65 @@ export function buildCampus(renderer) {
     pickables.push(slab);
   }
 
-  // ---------- sky bridges at refuge floors (Skyverse) ----------
+  // ---------- refuge floors (8, 13, 18, 28, 33; skip floor 23) ----------
+  // Brochure refuge plans: an open, planted "refuge skywalk" spans each gap
+  // between the spine and Blocks E and A on the east side; refuge rooms sit at
+  // the east ends of E and A and at both ends of the spine; a third refuge
+  // skywalk opens mid-spine where D meets B.
   {
     const truss = T.trussTexture();
     const trussMat = new THREE.MeshStandardMaterial({ map: truss, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.6 });
-    const spans = [{ x: [44.2, 52.5], y: [19.6, 28.5] }, { x: [44.2, 52.5], y: [115.5, 124.3] }];
+    const deckLawn = new THREE.MeshStandardMaterial({ map: setRepeat(T.lawnTexture(), 2, 3), roughness: 1 });
+    const recessDark = new THREE.MeshStandardMaterial({ color: 0x2c2f33, roughness: 0.95 });
+    const spans = [{ x: [43.9, 51.0], y: [19.6, 28.5] }, { x: [43.9, 51.0], y: [115.5, 124.3] }];
     for (const f of [...REFUGE_FLOORS, SKIP_FLOOR]) {
       const y0 = floorBase(f);
       for (const s of spans) {
-        add(planBox(creamDark, s.x, s.y, y0 - 0.15, y0 + 0.35));
-        add(planBox(charcoal, s.x, s.y, y0 + FLOOR_H - 0.3, y0 + FLOOR_H));
-        add(planBox(glass, [s.x[0] + 0.1, s.x[1] - 0.1], [s.y[0] + 0.05, s.y[1] - 0.05], y0 + 0.35, y0 + FLOOR_H - 0.3), { cast: false });
-        add(planBox(hedgeMat, [s.x[0] + 0.8, s.x[1] - 0.8], [s.y[0] + 1, s.y[0] + 2.2], y0 + 0.35, y0 + 1.1));
-        add(planBox(hedgeMat, [s.x[0] + 0.8, s.x[1] - 0.8], [s.y[1] - 2.2, s.y[1] - 1], y0 + 0.35, y0 + 1.1));
-        for (const sx of [s.x[0] - 0.05, s.x[1] + 0.05]) {
-          const p = new THREE.Mesh(new THREE.PlaneGeometry(s.y[1] - s.y[0], FLOOR_H), trussMat);
-          p.rotation.y = Math.PI / 2;
-          p.position.copy(W(sx, y0 + FLOOR_H / 2, (s.y[0] + s.y[1]) / 2));
-          root.add(p);
+        add(planBox(creamDark, s.x, s.y, y0 - 0.3, y0 + 0.1));
+        add(planBox(deckLawn, [s.x[0] + 1.0, s.x[1] - 1.0], [s.y[0] + 0.4, s.y[1] - 0.4], y0 + 0.1, y0 + 0.14), { cast: false });
+        add(planBox(woodMat, [s.x[0] + 2.6, s.x[1] - 2.6], [s.y[0], s.y[1]], y0 + 0.1, y0 + 0.16), { cast: false }); // walkway
+        for (const [x0, x1] of [[s.x[0], s.x[0] + 0.9], [s.x[1] - 0.9, s.x[1]]]) {
+          add(planBox(creamMat, [x0, x1], [s.y[0] + 0.3, s.y[1] - 0.3], y0 + 0.1, y0 + 0.55));
+          add(planBox(hedgeMat, [x0 + 0.1, x1 - 0.1], [s.y[0] + 0.4, s.y[1] - 0.4], y0 + 0.55, y0 + 1.15));
         }
+        for (const gx of [s.x[0] + 0.02, s.x[1] - 0.06]) {
+          add(planBox(glass, [gx, gx + 0.04], s.y, y0 + 0.1, y0 + 1.3), { cast: false });
+          add(planBox(charcoal, [gx - 0.02, gx + 0.06], s.y, y0 + 1.3, y0 + 1.36));
+        }
+        for (const by of [s.y[0] + 2.5, s.y[1] - 3.5]) add(planBox(woodMat, [s.x[0] + 1.2, s.x[0] + 2.4], [by, by + 1], y0 + 0.1, y0 + 0.55));
+        // steel truss either side (as in the aerial render)
+        for (const sx of [s.x[0] - 0.05, s.x[1] + 0.05]) {
+          const pl = new THREE.Mesh(new THREE.PlaneGeometry(s.y[1] - s.y[0], FLOOR_H), trussMat);
+          pl.rotation.y = Math.PI / 2;
+          pl.position.copy(W(sx, y0 + FLOOR_H / 2, (s.y[0] + s.y[1]) / 2));
+          root.add(pl);
+        }
+        add(planBox(charcoal, [s.x[0] - 0.1, s.x[1] + 0.1], s.y, y0 + FLOOR_H - 0.25, y0 + FLOOR_H)); // top chord
+      }
+    }
+    // refuge rooms and the mid-spine skywalk: open bays on the facade
+    // [axis of the face, position of the face, outward sign, from, to, planted?]
+    const OPENINGS = [
+      ['y', BLOCKS.E.y[1], 1, 43.9, 51.0], ['x', BLOCKS.E.x[1], 1, 15.3, 19.6], // E east-end refuge
+      ['y', BLOCKS.D.y[0], -1, 41.7, 50.8], ['x', BLOCKS.D.x[1], 1, 28.5, 38.0], // spine north refuge
+      ['x', BLOCKS.D.x[1], 1, 72.3, 77.5, true], // mid-spine refuge skywalk
+      ['y', BLOCKS.B.y[1], 1, 41.7, 50.8], ['x', BLOCKS.B.x[1], 1, 106.5, 115.5], // spine south refuge
+      ['y', BLOCKS.A.y[0], -1, 43.9, 51.0], ['x', BLOCKS.A.x[1], 1, 124.3, 128.9], // A east-end refuge
+    ];
+    for (const f of REFUGE_FLOORS) {
+      const y0 = floorBase(f);
+      for (const [axis, at, out, a, b, green] of OPENINGS) {
+        // a layer d0…d1 metres out from the face
+        const box = (mat, d0, d1, h0, h1) => {
+          const lo = Math.min(at + out * d0, at + out * d1), hi = Math.max(at + out * d0, at + out * d1);
+          if (axis === 'x') add(planBox(mat, [lo, hi], [a, b], h0, h1), { cast: false });
+          else add(planBox(mat, [a, b], [lo, hi], h0, h1), { cast: false });
+        };
+        box(recessDark, 0.01, 0.06, y0 + 0.15, y0 + FLOOR_H - 0.35);
+        box(glass, 0.12, 0.16, y0 + 0.1, y0 + 1.25);
+        box(charcoal, 0.1, 0.18, y0 + 1.25, y0 + 1.31);
+        box(creamMat, 0.0, 0.25, y0 - 0.05, y0 + 0.15);
+        if (green) box(hedgeMat, 0.06, 0.6, y0 + 0.15, y0 + 0.95);
       }
     }
   }
@@ -354,6 +400,11 @@ export function buildCampus(renderer) {
       if (gx - gw < ms.x[0] || gx + gw > ms.x[1] || gy - gd < ms.y[0] || gy + gd > ms.y[1]) continue;
       add(planBox(lawnMat, [gx - gw, gx + gw], [gy - gd, gy + gd], ROOF_Y, ROOF_Y + 0.25), { cast: false });
       add(planBox(woodMat, [gx - gw, gx - gw + 3], [gy - gd, gy + gd], ROOF_Y, ROOF_Y + 0.3), { cast: false });
+      // pergola over the deck, planter edging round the lawn (aerial render)
+      for (const py of [gy - gd + 0.3, gy + gd - 0.5]) for (const px of [gx - gw + 0.2, gx - gw + 2.6]) add(planBox(woodMat, [px, px + 0.2], [py, py + 0.2], ROOF_Y, ROOF_Y + 2.7));
+      for (let py = gy - gd + 0.2; py < gy + gd; py += 0.6) add(planBox(woodMat, [gx - gw, gx - gw + 3], [py, py + 0.12], ROOF_Y + 2.7, ROOF_Y + 2.85));
+      add(planBox(hedgeMat, [gx - gw + 3, gx + gw], [gy - gd, gy - gd + 0.6], ROOF_Y + 0.25, ROOF_Y + 0.85));
+      add(planBox(hedgeMat, [gx - gw + 3, gx + gw], [gy + gd - 0.6, gy + gd], ROOF_Y + 0.25, ROOF_Y + 0.85));
     }
   }
 
@@ -372,6 +423,17 @@ export function buildCampus(renderer) {
       const p = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), sm);
       p.position.copy(W(px, ROOF_Y - 1.2, py)); p.rotation.y = ry; root.add(p);
     };
+    // the wordmark on top of a lift machine room on each block, readable from the air
+    for (const ms of MASSES) {
+      const cx = (ms.x[0] + ms.x[1]) / 2, cy = (ms.y[0] + ms.y[1]) / 2;
+      const long = ms.x[1] - ms.x[0] > ms.y[1] - ms.y[0];
+      const [rx, ry] = long ? [cx - 12, cy] : [cx, cy];
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(6, 6 * (502 / 1780)), sm);
+      p.rotation.x = -Math.PI / 2;
+      if (!long) p.rotation.z = Math.PI / 2;
+      p.position.copy(W(rx, ROOF_Y + 4.23, ry));
+      root.add(p);
+    }
     sign(27, BLOCKS.A.y[1] + 0.9, 0); // south face of A
     sign(27, BLOCKS.E.y[0] - 0.9, Math.PI); // north face of E
     sign(BLOCKS.D.x[1] + 0.9, 72, Math.PI / 2); // east face of spine
@@ -452,21 +514,29 @@ export function buildCampus(renderer) {
     root.add(flat(deckPave, [1.3, 34], [61.5, 63], deckY + 0.02));
     root.add(flat(deckPave, [1.3, 34], [81, 82.5], deckY + 0.02));
   }
-  // pickleball (floor 2, between E and spine) & box cricket (between spine and A)
+  // Second-floor amenities (brochure "2 Floor Plan": 07 pickleball court, 05 box
+  // cricket pitch). They sit on the roof of the double-height entrance foyers
+  // (ground plan 28) between the spine and Blocks E and A, one level above the
+  // first-floor lawn and pool deck. Footprints measured off that plan.
   {
-    const pk = new THREE.MeshStandardMaterial({ map: T.courtTexture('pickleball'), roughness: 0.8 });
-    root.add(flat(pk, [35.5, 51], [20.4, 27.7], L2 + 0.03));
-    const ck = new THREE.MeshStandardMaterial({ map: T.courtTexture('cricket'), roughness: 0.8 });
-    root.add(flat(ck, [35.5, 51.5], [116.2, 123.6], L2 + 0.03));
+    const COURTS = [
+      { tex: 'pickleball', x: [35.2, 51.0], y: [22.3, 27.0] },
+      { tex: 'cricket', x: [34.3, 52.1], y: [117.2, 122.7] },
+    ];
     const net = new THREE.MeshStandardMaterial({ color: 0x2b2f34, transparent: true, opacity: 0.25, roughness: 0.6, side: THREE.DoubleSide });
-    for (const s of [{ x: [34.6, 52], y: [19.9, 28.2] }, { x: [34.6, 52], y: [115.8, 124] }]) {
-      const h = 5;
-      add(planBox(net, s.x, [s.y[0], s.y[0] + 0.05], L2, L2 + h), { cast: false });
-      add(planBox(net, s.x, [s.y[1] - 0.05, s.y[1]], L2, L2 + h), { cast: false });
-      add(planBox(net, [s.x[0], s.x[0] + 0.05], s.y, L2, L2 + h), { cast: false });
-      add(planBox(net, [s.x[1] - 0.05, s.x[1]], s.y, L2, L2 + h), { cast: false });
+    for (const c of COURTS) {
+      const m = new THREE.MeshStandardMaterial({ map: T.courtTexture(c.tex), roughness: 0.8 });
+      root.add(flat(m, c.x, c.y, L2 + 0.03));
+      // net cage just outside the playing surface
+      const x = [c.x[0] - 0.25, c.x[1] + 0.25], y = [c.y[0] - 0.25, c.y[1] + 0.25], h = 4.5;
+      add(planBox(net, x, [y[0], y[0] + 0.05], L2, L2 + h), { cast: false });
+      add(planBox(net, x, [y[1] - 0.05, y[1]], L2, L2 + h), { cast: false });
+      add(planBox(net, [x[0], x[0] + 0.05], y, L2, L2 + h), { cast: false });
+      add(planBox(net, [x[1] - 0.05, x[1]], y, L2, L2 + h), { cast: false });
+      for (const px of [x[0], x[1]]) for (const py of [y[0], y[1]]) add(planBox(charcoal, [px - 0.06, px + 0.06], [py - 0.06, py + 0.06], L2, L2 + h));
     }
   }
+
 
   // ---------- site: the actual plot (Plot 46 K & L) ----------
   // The plot outline comes from OpenStreetMap; in this (plan-aligned) frame it is
@@ -497,16 +567,138 @@ export function buildCampus(renderer) {
     footprintSurface.push(site(flat(new THREE.MeshStandardMaterial({ map: t, roughness: 0.92 }), [56, 66], [0.5, 143.5], 0.09)));
   }
 
-  // basement ramps (east side)
-  for (const ry of [[44, 52], [112, 120]]) {
-    add(planBox(charcoal, [52.8, 56], ry, 0, 1.2));
-    add(planBox(creamDark, [52.8, 56], [ry[0] - 0.3, ry[0]], 0, 2.4));
-    add(planBox(creamDark, [52.8, 56], [ry[1], ry[1] + 0.3], 0, 2.4));
+  // ---------- entrances, ramps and gates (ground floor plan) ----------
+  {
+    const trav = new THREE.MeshStandardMaterial({ map: setRepeat(T.travertineTexture(), 1, 3), roughness: 0.7 });
+    const timber = new THREE.MeshStandardMaterial({ map: setRepeat(T.timberTexture(), 2, 1), roughness: 0.6 });
+    const lobbyGlass = night(new THREE.MeshStandardMaterial({ color: 0xa9c4cc, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.62, emissive: 0xffd9a0, emissiveIntensity: 0.25 }), 1.3, 0.25);
+    const downlight = night(new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffd8a0, emissiveIntensity: 0.3 }), 2.2, 0.3);
+    const dark = new THREE.MeshStandardMaterial({ color: 0x0f1114, roughness: 1 });
+    const hazard = new THREE.MeshStandardMaterial({ map: setRepeat(T.hazardTexture(), 4, 1), roughness: 0.6 });
+    const plate = (tx, w, h, x, y, z, ry) => {
+      const t = tx;
+      const m = night(new THREE.MeshStandardMaterial({ map: t.map, emissive: 0xffffff, emissiveMap: t.emissiveMap, emissiveIntensity: 0.25, roughness: 0.5 }), 1.4, 0.25);
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+      p.position.copy(W(x, y, z)); p.rotation.y = ry; root.add(p);
+      return p;
+    };
+    const X = env.x[1]; // east face of the podium, on the 10 m driveway
+
+    // block lobbies: "Double height entrance foyer" (28) for each block, entered
+    // from the east driveway — glazed double-height lobby, lit timber panel with
+    // the block letter above, travertine portal, canopy, planters (brochure render)
+    const LOBBIES = [['E', 23.7], ['D', 45.4], ['C', 70.6], ['B', 99.0], ['A', 120.6]];
+    for (const [letter, ly] of LOBBIES) {
+      add(planBox(trav, [X, X + 0.8], [ly - 4.0, ly - 3.2], 0, L2 - 0.2));
+      add(planBox(trav, [X, X + 0.8], [ly + 3.2, ly + 4.0], 0, L2 - 0.2));
+      add(planBox(lobbyGlass, [X, X + 0.12], [ly - 3.2, ly + 3.2], 0.15, GROUND_H - 0.2), { cast: false });
+      for (let k = 0; k <= 6; k++) add(planBox(charcoal, [X + 0.1, X + 0.16], [ly - 3.2 + k * 1.066 - 0.03, ly - 3.2 + k * 1.066 + 0.03], 0.15, GROUND_H - 0.2));
+      add(planBox(charcoal, [X + 0.1, X + 0.16], [ly - 3.2, ly + 3.2], 2.85, 2.95));
+      add(planBox(timber, [X, X + 0.3], [ly - 3.2, ly + 3.2], GROUND_H - 0.2, L2 - 0.2));
+      plate(T.blockLetterTexture(letter), 1.8, 1.8, X + 0.31, (GROUND_H + L2) / 2 - 0.1, ly, Math.PI / 2);
+      // canopy over the drop-off, with downlights
+      add(planBox(charcoal, [X, X + 4.6], [ly - 3.6, ly + 3.6], 4.3, 4.55));
+      add(planBox(downlight, [X + 0.4, X + 4.2], [ly - 3.2, ly + 3.2], 4.27, 4.3), { cast: false });
+      for (const py of [ly - 3.5, ly + 3.3]) add(planBox(charcoal, [X + 4.3, X + 4.5], [py, py + 0.2], 0, 4.3));
+      add(planBox(trav, [X, 56], [ly - 5, ly + 5], 0.02, 0.12), { cast: false });
+      for (const py of [ly - 5.6, ly + 4.4]) {
+        add(planBox(creamDark, [X + 0.9, X + 2.4], [py, py + 1.2], 0, 0.7));
+        add(planBox(hedgeMat, [X + 1.0, X + 2.3], [py + 0.1, py + 1.1], 0.7, 1.25));
+      }
+    }
+
+    // basement ramps (5 m wide): exit to the north of lobby D, entry north of lobby A
+    const RAMPS = [['EXIT', 32.3, 37.4], ['ENTRY · BASEMENT', 107.1, 112.1]];
+    for (const [label, y0, y1] of RAMPS) {
+      add(planBox(dark, [X - 0.6, X + 0.02], [y0, y1], 0, 3.6), { cast: false });
+      add(planBox(hazard, [X, X + 0.08], [y0 - 0.3, y1 + 0.3], 3.6, 3.9));
+      add(planBox(hazard, [X, X + 0.08], [y0 - 0.3, y0], 0, 3.6));
+      add(planBox(hazard, [X, X + 0.08], [y1, y1 + 0.3], 0, 3.6));
+      add(planBox(charcoal, [X, 56], [y0, y1], 0.02, 0.1), { cast: false });
+      plate(T.plateSignTexture(label), 4.2, 1.05, X + 0.1, 4.5, (y0 + y1) / 2, Math.PI / 2);
+      add(planBox(creamDark, [X + 0.5, X + 0.8], [y1 + 0.35, y1 + 0.65], 0, 1.15));
+      add(planBox(hazard, [X + 0.6, X + 0.7], [y0 + 0.2, y1 + 0.5], 1.0, 1.1));
+    }
+
+    // site gates on the driveway: EXIT at the north-east corner, ENTRY at the south-east
+    for (const [label, gy] of [['EXIT', 1.2], ['ENTRY', 142.8]]) {
+      for (const gx of [55.4, 66.6]) add(planBox(trav, [gx - 0.5, gx + 0.5], [gy - 0.5, gy + 0.5], 0, 3.4));
+      add(planBox(charcoal, [55.2, 66.8], [gy - 0.25, gy + 0.25], 3.4, 4.1));
+      plate(T.plateSignTexture(label, { fg: '#ffffff' }), 3.6, 0.6, 61, 3.75, gy + (gy > 72 ? 0.27 : -0.27), gy > 72 ? 0 : Math.PI);
+      add(planBox(hazard, [56, 66], [gy - 0.05, gy + 0.05], 1.0, 1.1));
+    }
+    // security cabin at the entry gate
+    add(planBox(creamDark, [67.3, 70.5], [139.0, 142.0], 0, 2.9));
+    add(planBox(lobbyGlass, [67.25, 67.35], [139.4, 141.6], 0.9, 2.4), { cast: false });
+    add(planBox(charcoal, [67.0, 70.8], [138.7, 142.3], 2.9, 3.1));
   }
-  // lobby canopies (east entrances A–E)
-  for (const ly of [10, 40, 72, 100, 133]) {
-    add(planBox(charcoal, [52.8, 56.5], [ly - 4, ly + 4], 4.2, 4.5));
-    for (const py of [ly - 3.8, ly + 3.6]) add(planBox(charcoal, [56.2, 56.4], [py, py + 0.2], 0, 4.2));
+
+  // ---------- shop fronts and fascia signs (ground plan shops 01–22) ----------
+  // Names follow the brochure's retail renders (artist's impressions); the rest
+  // are shop types. Actual tenants are not confirmed.
+  {
+    const trav = new THREE.MeshStandardMaterial({ map: setRepeat(T.travertineTexture(), 1, 2), roughness: 0.7 });
+    const fascia = new THREE.MeshStandardMaterial({ color: 0x4f525a, roughness: 0.55, metalness: 0.2 });
+    const timber = new THREE.MeshStandardMaterial({ map: setRepeat(T.timberTexture(), 1, 2), roughness: 0.6 });
+    const SHOPS = {
+      west: [[1.8, 26.4, 'Original Brands'], [26.9, 35.0, 'APPLE'], [35.0, 42.8, 'ZARA'], [42.8, 50.7, 'Dark Cafe'], [50.7, 58.5, 'Medical Store'],
+        [58.5, 65.3, 'McCafé'], [65.3, 73.1, 'LACOSTE'], [73.1, 82.9, 'PIZZA HUT'], [82.9, 89.6, 'Supermart'], [89.6, 97.4, 'Bakery'],
+        [97.4, 105.3, 'Salon'], [105.3, 113.1, 'Bookstore'], [113.1, 121.0, 'Electronics'], [121.0, 142.3, 'ADIDAS']],
+      north: [[1.3, 12.7, 'Original Brands'], [12.7, 19.1, 'Optician'], [19.1, 32.4, 'Fashion Studio'], [32.4, 39.1, 'Florist'], [39.1, 52.8, 'Bank · ATM']],
+      south: [[1.3, 14.5, 'ADIDAS'], [14.5, 20.9, 'NESCAFÉ'], [20.9, 34.2, 'Café Bar'], [34.2, 40.9, 'Kids Store'], [40.9, 52.8, 'Fitness Store']],
+    };
+    const signMats = new Map();
+    const signMat = (name) => {
+      if (!signMats.has(name)) {
+        const t = T.shopSignTexture(name);
+        signMats.set(name, night(new THREE.MeshStandardMaterial({ map: t.map, emissive: 0xffffff, emissiveMap: t.emissiveMap, emissiveIntensity: 0.1, roughness: 0.5 }), 1.2, 0.1));
+      }
+      return signMats.get(name);
+    };
+    const FY0 = GROUND_H - 1.45, FY1 = GROUND_H - 0.45; // fascia band
+    // face: the line it sits on, which way is out, and whether shops run along x or y
+    const faces = [
+      { key: 'west', line: env.x[0], out: -1, axis: 'y' },
+      { key: 'north', line: env.y[0], out: -1, axis: 'x' },
+      { key: 'south', line: env.y[1], out: 1, axis: 'x' },
+    ];
+    for (const f of faces) {
+      for (const [a, b, name] of SHOPS[f.key]) {
+        const len = b - a, mid = (a + b) / 2;
+        const o0 = f.line, o1 = f.line + f.out * 0.35;
+        const lo = Math.min(o0, o1), hi = Math.max(o0, o1);
+        if (f.axis === 'y') add(planBox(fascia, [lo, hi], [a + 0.05, b - 0.05], FY0, FY1));
+        else add(planBox(fascia, [a + 0.05, b - 0.05], [lo, hi], FY0, FY1));
+        const sw = Math.min(len - 1.2, 6.4), sh = sw * (96 / 512);
+        const p = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), signMat(name));
+        const face = f.line + f.out * 0.36;
+        if (f.axis === 'y') { p.position.copy(W(face, (FY0 + FY1) / 2, mid)); p.rotation.y = -Math.PI / 2; }
+        else { p.position.copy(W(mid, (FY0 + FY1) / 2, face)); p.rotation.y = f.out > 0 ? 0 : Math.PI; }
+        root.add(p);
+        // travertine pier at every shop boundary
+        for (const e of [a, b]) {
+          const q0 = f.line, q1 = f.line + f.out * 0.5;
+          const pl = Math.min(q0, q1), ph = Math.max(q0, q1);
+          if (f.axis === 'y') add(planBox(trav, [pl, ph], [e - 0.45, e + 0.45], 0, GROUND_H));
+          else add(planBox(trav, [e - 0.45, e + 0.45], [pl, ph], 0, GROUND_H));
+        }
+      }
+    }
+    // timber-clad corner returns and the "siban" sign boxes at the retail corners (retail render)
+    const st = new THREE.TextureLoader().load('/img/logo-sign-white.png');
+    st.colorSpace = THREE.SRGBColorSpace;
+    const logoMat = night(new THREE.MeshStandardMaterial({ map: st, transparent: true, alphaTest: 0.25, emissive: 0xffffff, emissiveMap: st, emissiveIntensity: 0.2, roughness: 0.4 }), 1.6, 0.2);
+    for (const [cy, out] of [[env.y[0], -1], [env.y[1], 1]]) {
+      const y0 = Math.min(cy, cy + out * 0.6), y1 = Math.max(cy, cy + out * 0.6);
+      add(planBox(charcoal, [env.x[0] - 0.4, env.x[0] + 9], [y0, y1], GROUND_H - 0.45, GROUND_H + 1.5));
+      const lp = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 6.5 * (502 / 1780)), logoMat);
+      lp.position.copy(W(env.x[0] + 4.3, GROUND_H + 0.55, cy + out * 0.62)); lp.rotation.y = out > 0 ? 0 : Math.PI; root.add(lp);
+      add(planBox(timber, [env.x[0] - 0.5, env.x[0] + 0.3], [cy - 2.5, cy + 2.5], 0, GROUND_H));
+    }
+    // planters with trailing greenery along the first-floor deck edge above the shops
+    add(planBox(creamMat, [env.x[0], env.x[0] + 0.25], [ARCADE.y[0], ARCADE.y[1]], GROUND_H, GROUND_H + 0.55));
+    add(planBox(hedgeMat, [env.x[0] + 0.25, env.x[0] + 1.25], [ARCADE.y[0], ARCADE.y[1]], GROUND_H, GROUND_H + 0.95));
+    add(planBox(hedgeMat, [env.x[0] - 0.05, env.x[0] + 0.3], [ARCADE.y[0], ARCADE.y[1]], GROUND_H - 0.9, GROUND_H + 0.2), { cast: false });
   }
 
   // ---------- trees inside the plot + podium deck planting ----------

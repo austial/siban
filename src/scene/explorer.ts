@@ -47,14 +47,14 @@ export function createExplorer(container, hooks = {}) {
   canvasWrap.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(38, 1, 1, 9000);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.25, 9000);
   camera.position.set(...PRESETS.home.pos);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(...PRESETS.home.target);
   controls.enableDamping = true;
   controls.dampingFactor = 0.07;
-  controls.minDistance = 25;
+  controls.minDistance = 3; // close enough to read a shop sign or look into a home
   controls.maxDistance = 2400;
   controls.maxPolarAngle = Math.PI * 0.495;
   controls.zoomToCursor = true;
@@ -632,6 +632,9 @@ export function createExplorer(container, hooks = {}) {
     if (autoRotateEnabled && !anim && !tour && !selected && performance.now() - lastInteract > 14000) controls.autoRotate = true;
     nav.update(dt);
     controls.update();
+    // near plane follows the zoom: close-ups stay sharp, distant views keep depth precision
+    const nearWanted = Math.max(0.2, Math.min(2, controls.getDistance() * 0.01));
+    if (Math.abs(camera.near - nearWanted) / camera.near > 0.15) { camera.near = nearWanted; camera.updateProjectionMatrix(); }
     hooks.onFrame?.(controls.getAzimuthalAngle());
     if (pendingMove) {
       const e = pendingMove; pendingMove = null;

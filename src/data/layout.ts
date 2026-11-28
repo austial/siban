@@ -165,6 +165,10 @@ for (let f = 2; f <= 34; f++) if (f !== SKIP_FLOOR) RESIDENTIAL_FLOORS.push(f);
 
 // Floor 2: the western half of block C is the double-height atrium / party area.
 const FLOOR2_EXCLUDE = new Set(['C-03', 'C-04', 'C-05', 'C-06']);
+// Refuge floors (brochure "8,18,28,33 Refuge floor plan" and floor 13): refuge
+// areas take the place of these homes — E and A east-end refuges, the refuges at
+// both ends of the spine, and the mid-spine refuge skywalk.
+export const REFUGE_EXCLUDE = new Set(['E-12', 'A-03', 'D-07', 'D-10', 'B-02']);
 
 function slotRect(block, slot) {
   const b = BLOCKS[block];
@@ -185,6 +189,7 @@ for (const floor of RESIDENTIAL_FLOORS) {
   for (const [block, slots] of Object.entries(SLOTS)) {
     for (const slot of slots) {
       if (floor === 2 && FLOOR2_EXCLUDE.has(`${block}-${slot.no}`)) continue;
+      if (REFUGE_FLOORS.includes(floor) && REFUGE_EXCLUDE.has(`${block}-${slot.no}`)) continue;
       const typeId = typeFor(block, slot, floor);
       const type = UNIT_TYPES[typeId];
       if (!type) continue;
