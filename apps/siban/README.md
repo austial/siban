@@ -31,7 +31,7 @@ Both can be re-enabled in `vite.config.ts` if you drop the post-obfuscation mini
 | `src/main.tsx`, `src/App.tsx` | React entry and section composition (the 3D sections are `@austial/city3d-react` views inside `City3DProvider`, set up in `src/ui/ui.tsx`) |
 | `src/components/*` | Header, ExplorerSection (the 3D hero), About, Residences, Amenities, Gallery, Location, Team, Contact, Footer, panels, modals, EnquiryForm, **InteriorViewer** |
 | `src/ui/*` | Global modal/lightbox/interior/enquiry context, enquiry + formatting helpers |
-| `src/data/*.ts` | Typed project facts, the 36 unit types (areas + room schedules), the building layout (blocks A–E, ~1,667 generated homes), the Sibanverse amenities, shared types |
+| `src/data/*.ts` | Typed project facts, the 36 unit types (areas + room schedules), the building layout (blocks A–E, ~1,648 generated homes), the Sibanverse amenities, shared types |
 | `src/building/siban.ts` | **The Siban building plugin** (`@austial/city3d` `Building`): floors, homes, amenities, tour, views, copy and Siban's picking rules; exported as `@austial/siban/building` |
 | `src/building/cityModel.ts` | Siban's low-detail model for the GIFT City map |
 | `src/scene/campus.ts` | The detailed procedural model for the explorer (`createModel`) |
@@ -52,8 +52,8 @@ Each flag was checked by overlaying the traced walls on the typical floor plan, 
 
 Approximate or not modelled:
 
-- Penthouses (floors 34–35) still reuse the typical grid with mapped types. The brochure's penthouse plan has fewer, larger duplexes.
-- The Studio Type 4 balcony variants (small balconies on 2901/2914/3101/3114, none on 201/214) are not modelled.
+- Penthouses (floors 34–35) have their own table, `PH_SLOTS`: 34 duplexes numbered 3401–3408 per block, with types and positions from the key plan on each penthouse sheet. Their mirror flags follow the typical home each duplex sits above and the blocks' symmetry; they are not individually checked against the walls.
+- Studio Type 4 comes in two balcony variants. The drawn plan (small balcony) is used everywhere except E-201 and E-214, which use `studio-4-nb` (the same plan without the balcony; its built-up area is derived as 34.52 less the 1.69 m² balcony). The sheet's note says "A-201, 214", but the type exists only in Block E, so that is read as a typo.
 
 ## The per-home 3D dollhouse
 
@@ -125,7 +125,7 @@ Mark deliberate exceptions on the object or a parent: `userData.floats` for thin
 
 - **Unit position → type mapping** (`SLOTS` in `src/data/layout.ts`) is traced from the brochure key plans — check against the master unit sheet. Same for penthouse types per position.
 - **Availability**: every home shows *Available*; set `status` per unit when inventory is ready.
-- **Home count** comes out ~1,667 vs the "~1,600" on siban.co.in. On refuge floors (8, 13, 18, 28, 33) the homes E-12, A-03, D-07, D-10 and B-02 are replaced by refuge areas, as in the refuge plans (`REFUGE_EXCLUDE` in `layout.ts`).
+- **Home count** comes out ~1,648 vs the "~1,600" on siban.co.in. On refuge floors (8, 13, 18, 28, 33) the homes E-12, A-03, D-07, C-10 and B-02 are replaced by refuge areas, as in the refuge plans (`REFUGE_EXCLUDE` in `layout.ts`).
 - **Map pin and distances** (`src/components/Location.tsx`) are approximate.
 - **Exterior 3D model** is procedural (from 2D plans), close to the renders but stylised; an architect glTF can replace the procedural towers in `buildCampus()` while keeping the block rectangles for picking. The building (≈ 140 m long) slightly overruns the OSM plot outline (≈ 131 m) at the north and south ends.
 - **Fonts**: Cormorant Garamond (display) and Inter (UI) stand in for the brand's Zolina / Scandia; Poppins is still loaded because the 3D shop and plate signs are drawn with it.

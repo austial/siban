@@ -144,31 +144,45 @@ export const SLOTS = {
   ],
 };
 
-// typical type → duplex penthouse type (floors 34–35), per block group
-const PH_MAP = {
-  AE: { 'studio-3': 'ph1-t2', 'studio-5': 'ph1-t2', 'studio-4': 'ph1-t2', '1bhk-t3': 'ph2-t1', '1bhk-t4': 'ph2-t1', '2bhk-t5': 'ph3-t1-ext' },
-  C: { 'studio-1': 'ph1-t1', '1bhk-t2': 'ph3-t5', '2bhk-t4': 'ph3-t4', '25bhk-t1': 'ph4-t4' },
-  BD: { 'studio-2': 'ph3-t3', '1bhk-t1': 'ph3-t3', '2bhk-t2': 'ph4-t5', '2bhk-t3': 'ph3-t2', '25bhk-t2': 'ph4-t3' },
+// Penthouses (floors 34-35, duplex): their own plan, "34 penthouse floor plan lower level" — 34
+// homes, numbered 3401-3408 per block. Types and positions from the key plan on each penthouse
+// type sheet (public/img/units/ph*.webp); mirrors follow the typical home each duplex sits above
+// (its lower level continues that home) and the blocks' symmetry; extents from the typical walls (corners 1.3-13.3 and
+// 40.8-52.8 in E and A, 4BHK middles 13.3-27.1 and 27.1-40.8).
+const PH_SLOTS = {
+  E: [
+    S('03', 'N', 1.3, 13.3, 'ph4-t1', 'W', { entry: 'e', span: [1.8, 10.55] }), S('04', 'N', 13.3, 27.1, 'ph4-t2'), S('05', 'N', 27.1, 40.8, 'ph4-t2', undefined, M),
+    S('06', 'N', 40.8, 52.8, 'ph4-t1', 'E', { entry: 'w', span: [1.8, 10.55], ...M }),
+    S('02', 'S', 1.3, 8.6, 'ph3-t1-ext', 'W', { entry: 'e', span: [10.55, 19.6], ...M }), S('01', 'S', 13.3, 20.2, 'ph2-t1'), S('08', 'S', 33.9, 38.6, 'ph1-t2', undefined, M),
+    S('07', 'S', 45.5, 52.8, 'ph3-t1', 'E', { entry: 'w', span: [10.55, 19.6] }),
+  ],
+  A: [
+    S('07', 'N', 1.3, 8.6, 'ph3-t1-ext', 'W', { entry: 'e', span: [124.3, 133.5] }), S('12/A', 'N', 13.3, 20.2, 'ph2-t1', undefined, M), S('01', 'N', 33.9, 38.6, 'ph1-t2'),
+    S('02', 'N', 45.5, 52.8, 'ph3-t1', 'E', { entry: 'w', span: [124.3, 133.5], ...M }),
+    S('06', 'S', 1.3, 13.3, 'ph4-t1', 'W', { entry: 'e', span: [133.5, 142.3], ...M }), S('05', 'S', 13.3, 27.1, 'ph4-t2', undefined, M), S('04', 'S', 27.1, 40.8, 'ph4-t2'),
+    S('03', 'S', 40.8, 52.8, 'ph4-t1', 'E', { entry: 'w', span: [133.5, 142.3] }),
+  ],
+  C: [
+    S('04', 'N', 0.8, 9.8, 'ph3-t4', 'W', { entry: 'e', span: [63.0, 72.1], ...M }), S('05', 'N', 9.8, 18.8, 'ph3-t5'), S('06', 'N', 18.8, 32.0, 'ph4-t4'),
+    S('03', 'S', 0.8, 9.8, 'ph3-t4', 'W', { entry: 'e', span: [72.1, 81.0] }), S('02', 'S', 9.8, 18.8, 'ph3-t5', undefined, M), S('01', 'S', 18.8, 32.0, 'ph4-t4', undefined, M),
+    S('07', 'E', 67.3, 72.0, 'ph1-t1', undefined, { geom: 'D' }), S('08', 'E', 72.0, 76.6, 'ph1-t1', undefined, { geom: 'D', ...M }),
+  ],
+  D: [
+    S('04', 'W', 28.5, 42.2, 'ph4-t3', 'N'), S('03', 'W', 42.2, 51.3, 'ph3-t2', undefined, M), S('02', 'W', 51.3, 60.4, 'ph3-t2'),
+    S('05', 'E', 28.5, 37.5, 'ph4-t5', 'N', M), S('01', 'E', 60.4, 67.3, 'ph3-t3', undefined, M),
+  ],
+  B: [
+    S('04', 'W', 83.6, 92.7, 'ph3-t2', undefined, M), S('03', 'W', 92.7, 101.8, 'ph3-t2'), S('02', 'W', 101.8, 115.5, 'ph4-t3', 'S', M),
+    S('05', 'E', 76.6, 83.6, 'ph3-t3'), S('01', 'E', 106.5, 115.5, 'ph4-t5', 'S'),
+  ],
 };
 
-function penthouseType(block, slot) {
-  if (block === 'A' || block === 'E') {
-    if (slot.type === '2bhk-t1') {
-      // north-facing corners of E and south-facing corners of A get the 4 BHK
-      const big = (block === 'E' && slot.side === 'N') || (block === 'A' && slot.side === 'S');
-      return big ? (block === 'E' ? 'ph4-t1' : 'ph4-t2') : 'ph3-t1';
-    }
-    return PH_MAP.AE[slot.type];
-  }
-  if (block === 'C') return PH_MAP.C[slot.type];
-  return PH_MAP.BD[slot.type];
-}
-
 function typeFor(block, slot, floor) {
-  if (floor === 34) return penthouseType(block, slot);
+  if (floor === 34) return slot.type;
   const ext = EXT_BALCONY_FLOORS.includes(floor);
   const base = slot.type;
   if (ext && ['1bhk-t2', '1bhk-t3', '1bhk-t4', '2bhk-t3'].includes(base)) return `${base}-ext`;
+  if (floor === 2 && block === 'E' && base === 'studio-4') return 'studio-4-nb'; // Studio 4_1, no balcony (E-201, E-214)
   if (floor === 32 && base === '2bhk-t1') return '2bhk-t1-ext';
   if (floor === 33 && base === '25bhk-t2') return '25bhk-t2-ext';
   return base;
@@ -204,7 +218,7 @@ export const UNITS: Unit[] = [];
 export const UNIT_INDEX = new Map<string, Unit>();
 
 for (const floor of RESIDENTIAL_FLOORS) {
-  for (const [block, slots] of Object.entries(SLOTS)) {
+  for (const [block, slots] of Object.entries(floor === 34 ? PH_SLOTS : SLOTS)) {
     for (const slot of slots) {
       if (floor === 2 && FLOOR2_EXCLUDE.has(`${block}-${slot.no}`)) continue;
       if (REFUGE_FLOORS.includes(floor) && REFUGE_EXCLUDE.has(`${block}-${slot.no}`)) continue;
@@ -227,8 +241,8 @@ for (const floor of RESIDENTIAL_FLOORS) {
         category: type.category,
         facing: facing.join(' + '),
         status: 'available', // replace with live inventory when supplied
-        // the brochure drawing mirrored (penthouses: their own flag)
-        mirror: floor === 34 ? !!slot.phMirror : !!slot.mirror,
+        // the brochure drawing mirrored
+        mirror: !!slot.mirror,
         entry: slot.entry,
       };
       UNITS.push(u);

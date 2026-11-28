@@ -11,7 +11,7 @@ describe('Siban building plugin', () => {
   const ix = indexBuilding(SIBAN);
   it('has every home, floor and type of the original layout', () => {
     expect(SIBAN.units).toHaveLength(UNITS.length);
-    expect(UNITS.length).toBe(1667);
+    expect(UNITS.length).toBe(1648); // 31 typical floors of 53, minus refuge floors, plus 34 penthouses
     expect(SIBAN.floors).toHaveLength(4 + 2 + 34 + 1); // B1–B4, G, 1, 2–35, terrace
   });
 
