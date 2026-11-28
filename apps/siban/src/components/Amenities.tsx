@@ -1,5 +1,5 @@
 import { VERSES } from '../data/verses';
-import Icon from './Icon';
+import { Icon } from '@austial/city3d-react';
 import { useUI } from '../ui/ui';
 
 export default function Amenities() {

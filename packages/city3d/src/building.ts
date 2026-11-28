@@ -200,8 +200,14 @@ export interface BuildingUI {
   logo?: string;
   /** one-line address / plot for the city-map card */
   address?: string;
-  /** detail line for the city-map card */
+  /** detail line for the city-map card, e.g. "Five connected blocks · G+35" */
   summary?: string;
+  /** block letters on the floor-plate diagram (default: blockLabels); x/y in plan metres */
+  plateLabels?: { id: string; x: number; y: number }[];
+  /** view-button text and tooltip per view id (default: N/E/S/W/Top/Area, home as an icon) */
+  viewLabels?: Record<string, { label: string; title: string }>;
+  /** short name for a duplex level button in the dollhouse, from the traced level name */
+  levelName?(name: string): string;
 }
 
 // -----------------------------------------------------------------------------

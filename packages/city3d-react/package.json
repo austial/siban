@@ -1,0 +1,33 @@
+{
+  "name": "@austial/city3d-react",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The shared React views for @austial/city3d buildings: explorer, city map, home/floor/amenity panels, dollhouse viewer",
+  "type": "module",
+  "sideEffects": ["*.css"],
+  "exports": {
+    ".": { "source": "./src/index.ts", "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./styles.css": "./src/styles.css"
+  },
+  "files": ["dist", "src/styles.css"],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": { "react": ">=18", "react-dom": ">=18", "three": ">=0.170.0" },
+  "dependencies": { "@austial/city3d": "workspace:*" },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "happy-dom": "^18.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "0.187.0",
+    "tsup": "^8.5.0",
+    "typescript": "5.9",
+    "vitest": "^3.2.0"
+  }
+}

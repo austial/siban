@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { PROJECT } from '../data/project';
 import { useUI } from '../ui/ui';
-import Icon from './Icon';
+import { Icon } from '@austial/city3d-react';
 
 const LINKS = [
   ['#explore', 'Explore 3D'],

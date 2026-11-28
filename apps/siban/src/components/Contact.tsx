@@ -1,7 +1,7 @@
 import { PROJECT } from '../data/project';
 import { waLink } from '../ui/enquiry';
 import { useUI } from '../ui/ui';
-import Icon from './Icon';
+import { Icon } from '@austial/city3d-react';
 import EnquiryForm from './EnquiryForm';
 
 export default function Contact() {

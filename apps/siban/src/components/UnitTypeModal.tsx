@@ -1,7 +1,7 @@
 import { UNIT_TYPES, CATEGORY } from '../data/unitTypes';
 import { PROJECT } from '../data/project';
 import { areaText } from '../ui/format';
-import Icon from './Icon';
+import { Icon } from '@austial/city3d-react';
 import { useUI } from '../ui/ui';
 
 const interestFor: Record<string, string> = { studio: 'Studio', '1bhk': '1 BHK', '2bhk': '2 BHK', '25bhk': '2.5 BHK', ph: 'Duplex penthouse' };

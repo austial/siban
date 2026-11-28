@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
-import Icon from './Icon';
+import { Icon } from '@austial/city3d-react';
 import { PROJECT } from '../data/project';
 
 const SITE_PIN: [number, number] = [23.1585, 72.6935]; // approximate — near GIFT City East Gate

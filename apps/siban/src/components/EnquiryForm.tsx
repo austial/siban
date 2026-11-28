@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PROJECT } from '../data/project';
-import Icon from './Icon';
+import { Icon } from '@austial/city3d-react';
 import { INTERESTS, buildEnquiry, validEnquiry, type EnquiryContext, type EnquiryData } from '../ui/enquiry';
 
 interface Props {

@@ -12,10 +12,12 @@
     "data:gates": "python3 ../../tools/scripts/build_giftcity.py --app . --gates-only",
     "data:plans": "python3 ../../tools/scripts/trace_plans.py --app .",
     "parity": "node ../../tools/parity/shoot.mjs http://localhost:5178/ ../../.parity/candidate && node ../../tools/parity/compare.mjs ../../.parity/baseline ../../.parity/candidate 0.15",
-    "tour-check": "node ../../tools/parity/tour.mjs http://localhost:5178/"
+    "tour-check": "node ../../tools/parity/tour.mjs http://localhost:5178/",
+    "test": "vitest run"
   },
   "dependencies": {
     "@austial/city3d": "workspace:*",
+    "@austial/city3d-react": "workspace:*",
     "leaflet": "1.9.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -30,6 +32,7 @@
     "javascript-obfuscator": "^5.10.1",
     "rollup-plugin-obfuscator": "^1.1.0",
     "typescript": "5.9",
-    "vite": "8.4.0"
+    "vite": "8.4.0",
+    "vitest": "^3.2.7"
   }
 }

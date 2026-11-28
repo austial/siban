@@ -48,6 +48,19 @@ for (const shot of SHOTS) {
       await page.evaluate((s) => { const d = s === 'city' ? __city._debug : __xp._debug; d.finish(); }, shot.scene);
     }
     const check = await page.evaluate((s) => __check3d.json(s), shot.scene);
+    // freeze what moves between runs (road traffic, lift cars) so screenshots compare exactly:
+    // hide them, found by their shape, then redraw
+    await page.evaluate((s) => {
+      const d = s === 'city' ? __city._debug : s === 'interior' ? null : __xp._debug;
+      if (!d) return;
+      d.scene.traverse((o) => {
+        const g = o.geometry?.parameters;
+        const car = o.isInstancedMesh && g && Math.abs(g.width - 1.9) < 1e-6 && Math.abs(g.height - 1.4) < 1e-6 && Math.abs(g.depth - 4.4) < 1e-6;
+        const lift = o.isMesh && !o.isInstancedMesh && o.material?.color?.getHex?.() === 0xffd36b;
+        if (car || lift) o.visible = false;
+      });
+      d.finish();
+    }, shot.scene);
     const cam = await page.evaluate((s) => { const d = s === 'city' ? __city._debug : s === 'interior' ? { camera: __interior.camera, controls: __interior.orbit } : __xp._debug; return [...d.camera.position.toArray(), ...d.controls.target.toArray()].map((v) => +v.toFixed(2)); }, shot.scene);
     await page.screenshot({ path: path.join(out, shot.name + '.png') });
     report.push({ name: shot.name, cam, pass: check.pass, errors: check.errors, warnings: check.warnings.map((w) => w.check + ': ' + w.msg), stats: check.stats, pageErrors: errors });

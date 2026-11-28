@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { UNIT_TYPES, CATEGORY, toSqft } from '../data/unitTypes';
 import type { Category } from '../data/types';
 import { PROJECT } from '../data/project';
-import Icon from './Icon';
+import { Icon } from '@austial/city3d-react';
 import { useUI } from '../ui/ui';
 
 const ORDER: Category[] = ['studio', '1bhk', '2bhk', '25bhk', 'ph'];

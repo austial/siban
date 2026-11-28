@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { Verse } from '../data/types';
-import { useUI } from '../ui/ui';
+import type { AmenityDef as Verse } from '@austial/city3d';
+import { useCity3D } from './context';
 import Icon from './Icon';
 
 export default function VersePanel({ verse }: { verse: Verse }) {
-  const { openEnquiry, openLightbox } = useUI();
+  const { actions } = useCity3D();
   const photos = verse.gallery?.length ? verse.gallery : [{ src: verse.image, caption: verse.name }];
   const [i, setI] = useState(0);
   useEffect(() => setI(0), [verse.id]);
@@ -14,7 +14,7 @@ export default function VersePanel({ verse }: { verse: Verse }) {
   return (
     <div style={{ '--c': verse.color } as React.CSSProperties}>
       <div className="p-verse-img p-gallery">
-        <button className="p-gallery-main" onClick={() => openLightbox(cur.src, `${cur.caption} · artist’s impression`, photos.map((p) => ({ src: p.src, cap: `${p.caption} · artist’s impression` })))} aria-label={`Enlarge: ${cur.caption}`}>
+        <button className="p-gallery-main" onClick={() => actions.openLightbox?.(cur.src, `${cur.caption} · artist’s impression`, photos.map((p) => ({ src: p.src, cap: `${p.caption} · artist’s impression` })))} aria-label={`Enlarge: ${cur.caption}`}>
           <img src={cur.src} alt={cur.caption} loading="lazy" />
         </button>
         {photos.length > 1 && (
@@ -40,7 +40,7 @@ export default function VersePanel({ verse }: { verse: Verse }) {
       <p>{verse.summary}</p>
       <ul className="p-list cols">{verse.items.map((it) => <li key={it}>{it}</li>)}</ul>
       <div className="p-actions">
-        <button className="btn btn-primary btn-block" onClick={() => openEnquiry()}>Book a visit to experience it</button>
+        {actions.enquire && <button className="btn btn-primary btn-block" onClick={() => actions.enquire!({ amenity: verse.id })}>Book a visit to experience it</button>}
       </div>
     </div>
   );

@@ -1,9 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { EnquiryContext } from './enquiry';
+import { waLink, type EnquiryContext } from './enquiry';
 import EnquiryForm from '../components/EnquiryForm';
 import UnitTypeModal from '../components/UnitTypeModal';
-import Icon from '../components/Icon';
-import InteriorViewer from '../components/InteriorViewer';
+import { City3DProvider, DollhouseViewer, Icon, type City3DActions } from '@austial/city3d-react';
+import { SIBAN } from '../building/siban';
+
+// enquiry form option for a home category
+const INTEREST_FOR: Record<string, string> = { studio: 'Studio', '1bhk': '1 BHK', '2bhk': '2 BHK', '25bhk': '2.5 BHK', ph: 'Duplex penthouse' };
 
 interface Photo { src: string; cap: string }
 interface Lightbox { set: Photo[]; i: number }
@@ -103,8 +106,16 @@ export function UIProvider({ children }: { children: ReactNode }) {
     registerExplorer: (fns) => { find3dRef.current = fns.findIn3D; flyVerseRef.current = fns.flyVerse; },
   };
 
+  // what the shared 3D views (@austial/city3d-react) ask this site to do
+  const c3d = useRef<City3DActions>({}).current;
+  c3d.openLightbox = api.openLightbox;
+  c3d.openInterior = api.openInterior;
+  c3d.enquire = (about) => api.openEnquiry(about.unit ? { unit: about.unit, interest: INTEREST_FOR[about.category ?? ''] } : {});
+  c3d.chatHref = waLink;
+
   return (
     <Ctx.Provider value={api}>
+      <City3DProvider building={SIBAN} actions={c3d}>
       {children}
 
       {enquiry && (
@@ -140,7 +151,8 @@ export function UIProvider({ children }: { children: ReactNode }) {
         );
       })()}
 
-      {interior && <InteriorViewer typeId={interior.typeId} label={interior.label} onClose={() => setInterior(null)} />}
+      {interior && <DollhouseViewer typeId={interior.typeId} label={interior.label} onClose={() => setInterior(null)} />}
+      </City3DProvider>
     </Ctx.Provider>
   );
 }

@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { UNIT_TYPES, CATEGORY, toSqft } from '../data/unitTypes';
 import Icon from './Icon';
 import { createInterior, type InteriorApi, type LevelView } from '@austial/city3d';
+import { useCity3D } from './context';
+import { toSqft } from './format';
 
 interface Props { typeId: string; label?: string; onClose: () => void }
 
+/** Full-screen dollhouse of one home type, built from its traced plan. */
 export default function InteriorViewer({ typeId, label, onClose }: Props) {
-  const type = UNIT_TYPES[typeId];
+  const { building } = useCity3D();
+  const CATEGORY = building.categories;
+  const type = building.unitTypes[typeId];
   const stageRef = useRef<HTMLDivElement>(null);
   const apiRef = useRef<InteriorApi | null>(null);
   const [levels, setLevels] = useState<string[]>([]);
@@ -31,7 +35,7 @@ export default function InteriorViewer({ typeId, label, onClose }: Props) {
   if (!type) return null;
   const cat = CATEGORY[type.category];
   const pick = (v: LevelView) => { setView(v); apiRef.current?.setLevel(v); };
-  const short = (n: string) => (/upper/i.test(n) ? 'Upper · 35th' : /lower/i.test(n) ? 'Lower · 34th' : n);
+  const short = (n: string) => building.ui?.levelName?.(n) ?? n;
 
   return (
     <div className="interior" role="dialog" aria-modal="true" aria-label={`3D view of ${type.name}`}>
@@ -44,7 +48,7 @@ export default function InteriorViewer({ typeId, label, onClose }: Props) {
           <span className="tag" style={{ '--c': cat.color } as React.CSSProperties}>{cat.label}</span>
           <div>
             <b>{label || type.name}</b>
-            <small>{label ? type.name : `Block ${type.blocks}`} · 3D home view</small>
+            <small>{label ? type.name : type.blocks ? `Block ${type.blocks}` : building.name} · 3D home view</small>
           </div>
         </div>
         <button className="interior-close" onClick={onClose} aria-label="Close 3D view" title="Close (Esc)"><Icon name="close" /></button>
