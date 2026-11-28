@@ -24,3 +24,5 @@ export {
 } from './cityMap';
 export type Explorer = ReturnType<typeof import('./explorer').createExplorer>;
 export type CityMap = ReturnType<typeof import('./cityMap').createCityMap>;
+export { createPlanKit, createModelBase, type PlanKit, type ModelBase } from './kit';
+export { createGltfModel, tagGltfNodes, unitPickVolumes, type GltfModel, type GltfModelOptions } from './gltf';

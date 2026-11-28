@@ -7,3 +7,5 @@ dist
 # parity screenshots
 .parity
 tools/parity/node_modules
+
+.turbo

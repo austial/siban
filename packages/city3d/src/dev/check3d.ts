@@ -3,6 +3,8 @@
 // Used by the verify-3d skill. Import @austial/city3d/dev only behind `import.meta.env.DEV`,
 // so production builds leave it out.
 import * as THREE from 'three';
+import { exportBuildingGlb, type ExportOptions } from './exportGltf';
+import type { Building } from '../building';
 
 export type { CheckTarget } from '../checkTarget';
 import type { CheckTarget } from '../checkTarget';
@@ -133,6 +135,9 @@ export async function run(name: string, opts: { maxSpeed?: number; sample?: numb
   scene.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || !visibleChain(m)) return;
+    // pick-only meshes (glTF pickOnly, data pick volumes) are never drawn
+    const ms = Array.isArray(m.material) ? m.material : [m.material];
+    if (ms.every((x) => x && x.visible === false)) return;
     meshes.push(m);
     const g = m.geometry;
     const pos = g?.attributes?.position;
@@ -402,7 +407,19 @@ export function exposeCheck3d() {
     targets: () => [...targets.keys()],
     textIssues: () => [...textIssues],
     clearTextIssues,
+    /** the three.js module the scenes use (for console experiments) */
+    THREE,
     /** best camera offsets to show a thing: findView('explorer', { at: [x, y, z], r: 8, face: [1, 0] }) */
     findView,
+    /** the explorer's model as a GLB (base64), in the glTF naming convention — see exportBuildingGlb */
+    exportGlb: async (opts?: ExportOptions) => {
+      const xp = (window as unknown as { __xp?: { _debug: { model: { root: THREE.Object3D; pickables: THREE.Object3D[] } }; building: Building } }).__xp;
+      if (!xp) throw new Error('no explorer on this page');
+      const buf = await exportBuildingGlb(xp._debug.model.root, xp.building, { ...opts, pickables: xp._debug.model.pickables });
+      let bin = '';
+      const bytes = new Uint8Array(buf);
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(bin);
+    },
   };
 }

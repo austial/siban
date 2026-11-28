@@ -1,0 +1,29 @@
+{
+  "name": "@austial/gltf-demo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Siban loaded from a glTF (exported with __check3d.exportGlb): proves glTF buildings look and pick like code-built ones",
+  "scripts": {
+    "dev": "vite --port 5180 --strictPort",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "glb": "node ../../tools/parity/export-glb.mjs http://localhost:5178/ public/models/siban.glb 2-20"
+  },
+  "dependencies": {
+    "@austial/city3d": "workspace:*",
+    "@austial/city3d-react": "workspace:*",
+    "@austial/siban": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "5.9",
+    "vite": "8.4.0"
+  }
+}

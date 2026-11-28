@@ -266,6 +266,9 @@ export function createExplorer(container: HTMLElement, building: Building, hooks
       kind, userData: hit.object.userData, px: p.x + CX, py: p.z + CZ, y: p.y,
       upFacing: !!hit.face && Math.abs(hit.face.normal.y) > 0.9 && kind !== 'balcony',
     };
+    // named glTF nodes (unit:<id>, floor:<id>) and data pick volumes say what they are
+    if (kind === 'unit' && ix.unit(h.userData.unitId)) { const u = ix.unit(h.userData.unitId); return { floor: u.floor, unit: u }; }
+    if (kind === 'floor' && h.userData.floor != null) return { floor: h.userData.floor };
     return (B.resolvePick ?? defaultResolvePick)(h, ix);
   }
 
@@ -748,6 +751,9 @@ export function createExplorer(container: HTMLElement, building: Building, hooks
     },
     _debug: {
       camera, controls, renderer, scene, get anim() { return anim; }, OBSTACLES, planFlight,
+      /** what a click at a screen point would select */
+      pickAt: (x, y) => { const r = pick(x, y); return r ? { floor: r.floor, unit: r.unit?.id ?? null } : null; },
+      model: campus,
       finish() {
         if (anim) { camera.position.copy(anim.p1); controls.target.copy(anim.t1); anim = null; }
         controls.update(); updateLabels(); renderer.render(scene, camera);
