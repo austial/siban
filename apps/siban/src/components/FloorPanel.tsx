@@ -4,7 +4,7 @@ import {
 } from '../data/layout';
 import type { FloorId } from '../data/types';
 import { useUI } from '../ui/ui';
-import type { Explorer } from '../scene/explorer';
+import type { Explorer } from '@austial/city3d';
 import FloorPlate from './FloorPlate';
 
 const NOTES: Record<string, { title: string; items: string[] }> = {

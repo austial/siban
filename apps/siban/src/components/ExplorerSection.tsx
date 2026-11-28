@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { createExplorer, PRESETS, type Explorer } from '../scene/explorer';
+import { createExplorer, type Explorer } from '@austial/city3d';
+import { SIBAN } from '../building/siban';
+const PRESETS = SIBAN.views;
 import { ALL_FLOORS, floorLabel, SKIP_FLOOR, UNITS } from '../data/layout';
 import { CATEGORY } from '../data/unitTypes';
 import { TOUR } from '../data/verses';
@@ -78,7 +80,7 @@ export default function ExplorerSection() {
 
   useEffect(() => {
     const el = stageRef.current!;
-    const xp = createExplorer(el, {
+    const xp = createExplorer(el, SIBAN, {
       onUnitSelect: (u: Unit) => { setSel({ kind: 'unit', unit: u }); setIntroMin(true); if (tooltipRef.current) tooltipRef.current.classList.remove('show'); },
       onFloorSelect: (f: FloorId) => { setSel({ kind: 'floor', floor: f }); setIntroMin(true); },
       onVerse: (v: Verse | null) => {

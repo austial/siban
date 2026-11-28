@@ -12,3 +12,15 @@ export {
 } from './dollhouse/planModel';
 export type { CheckTarget } from './checkTarget';
 export { DEV } from './env';
+export {
+  indexBuilding, defaultResolvePick, validateBuilding, assertBuilding,
+  type Building, type BuildingModel, type BuildingIndex, type BuildingUI, type FloorDef, type FloorId, type UnitDef, type UnitTypeDef,
+  type CategoryDef, type AmenityDef, type CameraView, type Rect2, type XYH, type CityModelContext, type PickHit, type PickResult,
+} from './building';
+export { createExplorer, type ExplorerHooks } from './explorer';
+export {
+  createCityMap, defaultCityModel, siteOf,
+  type CityHooks, type CityMapOptions, type CityPreset, type CityPresetDef, type PresetTarget, type BuildingInfo,
+} from './cityMap';
+export type Explorer = ReturnType<typeof import('./explorer').createExplorer>;
+export type CityMap = ReturnType<typeof import('./cityMap').createCityMap>;

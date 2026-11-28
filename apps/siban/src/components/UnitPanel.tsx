@@ -5,7 +5,7 @@ import { areaText } from '../ui/format';
 import { waLink } from '../ui/enquiry';
 import { useUI } from '../ui/ui';
 import Icon from './Icon';
-import type { Explorer } from '../scene/explorer';
+import type { Explorer } from '@austial/city3d';
 
 const interestFor: Record<string, string> = { studio: 'Studio', '1bhk': '1 BHK', '2bhk': '2 BHK', '25bhk': '2.5 BHK', ph: 'Duplex penthouse' };
 

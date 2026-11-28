@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
-import { createCityMap, type BuildingInfo, type CityMap, type CityPreset, type CityData } from '../city/city';
+import { createCityMap, type BuildingInfo, type CityMap, type CityPreset, type CityData } from '@austial/city3d';
+import { SIBAN } from '../building/siban';
+import { CITY_PRESETS, CITY_PRESET_KEYS } from '../data/cityPresets';
 
 const PRESETS: [CityPreset, string, string][] = [
   ['siban', 'Siban', '1'],
@@ -57,22 +59,22 @@ export default function CityMapSection() {
         const data = (await res.json()) as CityData;
         if (cancelled || !stageRef.current) return;
         setAttribution(data.attribution);
-        map = createCityMap(stageRef.current, data, {
+        map = createCityMap(stageRef.current, data, SIBAN, {
           onHover: (info) => {
             const t = tipRef.current;
             if (!t) return;
             if (!info) { t.classList.remove('show'); return; }
-            t.innerHTML = `<b>${info.name}</b><span>${info.kind} · ~${info.height} m${info.approx && !info.siban ? ' · approx.' : ''}</span>`;
+            t.innerHTML = `<b>${info.name}</b><span>${info.kind} · ~${info.height} m${info.approx && !info.site ? ' · approx.' : ''}</span>`;
             t.classList.add('show');
           },
           onSelect: (info) => setSelected(info),
-          onSiban: openSiban,
+          onSite: openSiban,
           onLabels: setLabels,
           onHelp: () => setHelp((h) => !h),
           onFocusChange: setFocused,
           onSpace: setSpaceHeld,
           onTimeOfDay: (m) => setDusk(m === 'dusk'),
-        });
+        }, { presets: CITY_PRESETS, presetKeys: CITY_PRESET_KEYS, overview: 'overview' });
         mapRef.current = map;
         if (import.meta.env.DEV) (window as unknown as { __city: CityMap }).__city = map;
         setState('ready');
@@ -152,9 +154,9 @@ export default function CityMapSection() {
         )}
 
         {selected && (
-          <div className={`citymap-card${selected.siban ? ' is-siban' : ''}`}>
+          <div className={`citymap-card${selected.site ? ' is-siban' : ''}`}>
             <button className="xp-panel-close" aria-label="Close" onClick={() => setSelected(null)}></button>
-            {selected.siban ? (
+            {selected.site ? (
               <>
                 <img src="/img/logo-w.png" alt="siban" className="citymap-card-logo" />
                 <p>Plot 46 K &amp; L, DTA-GIFT City · Shram Marg, near the East Gate</p>

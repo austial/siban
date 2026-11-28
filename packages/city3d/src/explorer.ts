@@ -1,36 +1,65 @@
-// @ts-nocheck — ported from plain JS and typed loosely; its exports are typed at the package boundary. See README (known debt).
+// @ts-nocheck — internals ported from plain JS and typed loosely; createExplorer's signature and hooks are typed. See README (known debt).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildCampus, CX, CZ, W } from './campus';
-import {
-  MASSES, BLOCKS, ROOF_Y, FLOOR_H, GROUND_H, PODIUM_H, BASEMENT_H, floorBase, floorHeight, floorFromHeight, unitAt, unitsOnFloor, UNIT_INDEX,
-} from '../data/layout';
-import { VERSES, TOUR } from '../data/verses';
-import { UNIT_TYPES } from '../data/unitTypes';
-import { createKeyboardNav, createSurfaceZoom, planFlight, buildPlanModel, loadPlan, loadPlanTexture } from '@austial/city3d';
+import { createKeyboardNav } from './keyboardNav';
+import { createSurfaceZoom } from './surfaceZoom';
+import { planFlight } from './flightPath';
+import { buildPlanModel, loadPlan, loadPlanTexture, setPlanBase } from './dollhouse/planModel';
+import { assertBuilding, indexBuilding, defaultResolvePick, type Building, type FloorId, type UnitDef, type AmenityDef } from './building';
+import { DEV } from './env';
+import type {} from './checkTarget';
 
 const OUT = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
 const DIR = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
 const CORRIDOR = { N: 's', S: 'n', E: 'w', W: 'e' }; // the corridor side of a home facing N/S/E/W
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-export const PRESETS = {
-  home: { pos: [-230, 150, 250], target: [0, 48, 0] },
-  north: { pos: [0, 110, -330], target: [0, 55, 0] },
-  south: { pos: [0, 110, 330], target: [0, 55, 0] },
-  east: { pos: [330, 110, 0], target: [0, 55, 0] },
-  west: { pos: [-330, 110, 0], target: [0, 55, 0] },
-  top: { pos: [0, 430, 0.01], target: [0, 0, 0] },
-  // the real neighbourhood: Shram Marg, Sobha, the East Gate, the CBD skyline beyond
-  context: { pos: [560, 430, 820], target: [-260, 20, -40] },
-};
+export interface ExplorerHooks {
+  onUnitSelect?(u: UnitDef, source?: string): void;
+  onFloorSelect?(f: FloorId, source?: string): void;
+  onVerse?(v: AmenityDef | null): void;
+  onHover?(info: { unit?: UnitDef | null; floor?: FloorId } | null): void;
+  onTourStep?(i: number, n: number, id: string): void;
+  onTourEnd?(): void;
+  onFrame?(azimuth: number): void;
+  onEmptyClick?(): void;
+  onTimeOfDay?(m: 'day' | 'dusk'): void;
+  onBasements?(on: boolean): void;
+  onLifts?(on: boolean): void;
+  onHotspots?(on: boolean): void;
+  onContextLabels?(on: boolean): void;
+  onPanelClose?(): void;
+  onHelp?(): void;
+  onFocusChange?(focused: boolean): void;
+  onSpace?(held: boolean): void;
+  onEnterUnit?(u: UnitDef): void;
+  onSurroundings?(): void;
+}
 
-// floor order used by PageUp / PageDown
-const FLOOR_ORDER = ['B4', 'B3', 'B2', 'B1', 'G', ...Array.from({ length: 35 }, (_, i) => i + 1), 'T'];
-
-export function createExplorer(container, hooks = {}) {
+/**
+ * The building explorer: a building's detailed model in its real surroundings, with floor and
+ * home picking, structure views (basements, lifts, a home in place), amenity hotspots and the tour.
+ */
+export function createExplorer(container: HTMLElement, building: Building, hooks: ExplorerHooks = {}) {
+  assertBuilding(building);
+  const B = building;
+  const ix = indexBuilding(B);
+  const CX = B.site.center.x, CZ = B.site.center.y;
+  const W = (px, h, py) => new THREE.Vector3(px - CX, h, py - CZ);
+  const PRESETS = B.views;
+  const VERSES = B.amenities ?? [];
+  const TOUR = B.tour ?? [];
+  const ROOF_Y = B.roofY;
+  const FLOOR_H = B.floorHeight;
+  const MASSES = B.masses;
+  const PODIUM_RECT = B.podium?.rect ?? B.site.envelope;
+  const floorBase = ix.floorBase, floorHeight = ix.floorHeight;
+  const kindOf = (f) => ix.floor(f)?.kind;
+  // floor order used by PageUp / PageDown
+  const FLOOR_ORDER = ix.floorsUp.map((f) => f.id);
+  if (B.planBase) setPlanBase(B.planBase);
   const canvasWrap = document.createElement('div');
   canvasWrap.className = 'xp-canvas';
   container.appendChild(canvasWrap);
@@ -81,7 +110,7 @@ export function createExplorer(container, hooks = {}) {
   scene.add(dir, dir.target);
   scene.fog = new THREE.Fog(0xcfd8de, 1400, 7000);
 
-  const campus = buildCampus(renderer);
+  const campus = B.createModel(renderer);
   scene.add(campus.root);
 
   // ---------- highlights ----------
@@ -123,13 +152,14 @@ export function createExplorer(container, hooks = {}) {
       floorGroup.add(e);
     };
     const p = 0.6;
-    if (f === 'G' || f === 1) {
-      mk([1.3 - p, 52.8 + p], [1.8 - p, 142.3 + p], floorBase(f), floorBase(f) + floorHeight(f));
-    } else if (f === 'T') {
+    const R = PODIUM_RECT;
+    if (kindOf(f) === 'podium') {
+      mk([R.x[0] - p, R.x[1] + p], [R.y[0] - p, R.y[1] + p], floorBase(f), floorBase(f) + floorHeight(f));
+    } else if (kindOf(f) === 'roof') {
       for (const ms of MASSES) mk([ms.x[0] - p, ms.x[1] + p], [ms.y[0] - p, ms.y[1] + p], ROOF_Y, ROOF_Y + 2.8);
-    } else if (typeof f === 'string' && f.startsWith('B')) {
+    } else if (kindOf(f) === 'basement') {
       const y = floorBase(f);
-      mk([1.3, 52.8], [1.8, 142.3], y, y + BASEMENT_H);
+      mk(R.x, R.y, y, y + floorHeight(f));
     } else {
       const y0 = floorBase(f);
       for (const ms of MASSES) mk([ms.x[0] - p, ms.x[1] + p], [ms.y[0] - p, ms.y[1] + p], y0, y0 + FLOOR_H);
@@ -148,8 +178,7 @@ export function createExplorer(container, hooks = {}) {
     el.addEventListener('click', (e) => { e.stopPropagation(); flyToVerse(v.id); });
     addLabel(el, W(v.hotspot.x, v.hotspot.h, v.hotspot.y));
   }
-  const blockPos = { E: [27, 10.7], A: [27, 133.3], C: [12, 72], D: [43, 44], B: [43, 100] };
-  for (const [id, [x, y]] of Object.entries(blockPos)) {
+  for (const { id, x, y } of B.blockLabels ?? []) {
     const el = document.createElement('div');
     el.className = 'xp-block';
     el.textContent = id;
@@ -232,25 +261,12 @@ export function createExplorer(container, hooks = {}) {
     const hit = hits.find((h) => shown(h.object));
     if (!hit) return null;
     const p = hit.point;
-    const px = p.x + CX, py = p.z + CZ;
     const kind = hit.object.userData.kind;
-    if (kind === 'basement') return { floor: hit.object.userData.level };
-    if (kind === 'floorplate') {
-      const f = hit.object.userData.floor;
-      return { floor: f, unit: unitAt(f, px, py, 2.4) };
-    }
-    const nUp = hit.face && Math.abs(hit.face.normal.y) > 0.9 && kind !== 'balcony';
-    let floor = floorFromHeight(p.y + (nUp ? -0.05 : 0.02));
-    if (kind === 'tower' && nUp && p.y >= ROOF_Y - 0.1) return { floor: 'T' };
-    if (kind === 'podium') {
-      if (nUp) floor = p.y > GROUND_H + 1 ? 1 : 'G';
-      return { floor };
-    }
-    if (typeof floor === 'number' && floor >= 2) {
-      const unit = unitAt(floor, px, py, 2.4);
-      return { floor: floor === 35 ? 34 : floor, rawFloor: floor, unit };
-    }
-    return { floor };
+    const h = {
+      kind, userData: hit.object.userData, px: p.x + CX, py: p.z + CZ, y: p.y,
+      upFacing: !!hit.face && Math.abs(hit.face.normal.y) > 0.9 && kind !== 'balcony',
+    };
+    return (B.resolvePick ?? defaultResolvePick)(h, ix);
   }
 
   function setHover(info) {
@@ -279,7 +295,7 @@ export function createExplorer(container, hooks = {}) {
   });
 
   function selectUnit(id, { fly = true, source } = {}) {
-    const u = UNIT_INDEX.get(id);
+    const u = ix.unit(id);
     if (!u) return;
     const same = selected === u && homeShown;
     selected = u;
@@ -340,7 +356,7 @@ export function createExplorer(container, hooks = {}) {
     }
     // every home on this floor, outlined on the plate
     const pts = [];
-    for (const o of unitsOnFloor(u.floor)) {
+    for (const o of ix.unitsOnFloor(u.floor)) {
       const [x0, x1] = o.rect.x, [z0, z1] = o.rect.y, yy = y + 0.01;
       const c = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
       for (let i = 0; i < 4; i++) pts.push(c[i][0] - CX, yy, c[i][1] - CZ, c[(i + 1) % 4][0] - CX, yy, c[(i + 1) % 4][1] - CZ);
@@ -350,7 +366,7 @@ export function createExplorer(container, hooks = {}) {
     const outline = new THREE.LineSegments(og, outlineMat);
     scene.add(outline);
     plates.push(outline);
-    const type = UNIT_TYPES[u.typeId];
+    const type = B.unitTypes[u.typeId];
     if (!planTex.has(type.plan)) planTex.set(type.plan, loadPlanTexture(type.plan, renderer));
     loadPlan(u.typeId).then((data) => {
       if (token !== homeToken || disposed) return;
@@ -419,7 +435,7 @@ export function createExplorer(container, hooks = {}) {
   // longer flights take longer. flyTo returns the flight time in seconds.
   const OBSTACLES = [
     ...MASSES.map((m) => new THREE.Box3(new THREE.Vector3(m.x[0] - CX, 0, m.y[0] - CZ), new THREE.Vector3(m.x[1] - CX, ROOF_Y + 6, m.y[1] - CZ))),
-    new THREE.Box3(new THREE.Vector3(-CX, 0, -CZ), new THREE.Vector3(54.5 - CX, GROUND_H + PODIUM_H, 144 - CZ)), // podium
+    ...(B.podium ? [new THREE.Box3(new THREE.Vector3(B.site.envelope.x[0] - CX, 0, B.site.envelope.y[0] - CZ), new THREE.Vector3(B.site.envelope.x[1] - CX, B.podium.top, B.site.envelope.y[1] - CZ))] : []), // podium
   ];
   const KEEP_OUT = OBSTACLES.map((b) => b.clone().expandByScalar(2.5));
   let anim = null;
@@ -441,7 +457,8 @@ export function createExplorer(container, hooks = {}) {
     flyTo(pos, t);
   }
   function flyToFloor(f) {
-    const y = typeof f === 'number' ? floorBase(f) : f === 'T' ? ROOF_Y : f === 'G' || f === 1 ? 5 : -6;
+    const def = ix.floor(f);
+    const y = def?.focusY ?? (def?.kind === 'roof' ? ROOF_Y : floorBase(f));
     const dirV = camera.position.clone().sub(controls.target).setY(0).normalize();
     const t = new THREE.Vector3(0, y, 0);
     const pos = t.clone().add(dirV.multiplyScalar(240)).add(new THREE.Vector3(0, 70, 0));
@@ -466,7 +483,7 @@ export function createExplorer(container, hooks = {}) {
   // ---------- tour ----------
   let tour = null;
   const _drift = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
-  function startTour(seq) {
+  function startTour(seq = TOUR) {
     stopTour();
     tour = { seq, i: 0, timer: null, drift: 0 };
     const DWELL = 4.6; // seconds held on each amenity after the camera arrives
@@ -499,7 +516,7 @@ export function createExplorer(container, hooks = {}) {
   let surroundMeshes = [];
   const zoom = createSurfaceZoom({
     camera, controls, dom: renderer.domElement, scene,
-    surfaces: () => [...campus.pickables, campus.ground, ...surroundMeshes],
+    surfaces: () => [...campus.pickables, ...(campus.ground ? [campus.ground] : []), ...surroundMeshes],
     groundY: 0,
     bounds: { minX: -3000, maxX: 3000, minZ: -3000, maxZ: 3000 },
     onInteract: interact,
@@ -525,14 +542,16 @@ export function createExplorer(container, hooks = {}) {
     if (on) { selected = null; setStructure('basement'); basementsOn = true; }
     else if (basementsOn) setStructure('none');
     hooks.onBasements?.(on);
-    if (on) flyTo(new THREE.Vector3(-105, 16, 118), new THREE.Vector3(0, -8, 8));
+    const sv = B.structureViews?.basements;
+    if (on && sv) flyTo(new THREE.Vector3(...sv.pos), new THREE.Vector3(...sv.target));
     else flyTo(new THREE.Vector3(...PRESETS.home.pos), new THREE.Vector3(...PRESETS.home.target));
   }
   function setLifts(on) {
     if (on) {
       selected = null; selectedFloor = null; showFloor(null);
       setStructure('lifts'); liftsOn = true;
-      flyTo(new THREE.Vector3(-210, 150, 235), new THREE.Vector3(0, 45, 0));
+      const sv = B.structureViews?.lifts ?? PRESETS.home;
+      flyTo(new THREE.Vector3(...sv.pos), new THREE.Vector3(...sv.target));
     } else if (liftsOn) {
       setStructure('none');
       flyTo(new THREE.Vector3(...PRESETS.home.pos), new THREE.Vector3(...PRESETS.home.target));
@@ -552,15 +571,19 @@ export function createExplorer(container, hooks = {}) {
   let lastView = 'home';
   function setView2(name) { lastView = name; setView(name); }
   function stepFloor(dir) {
-    let i = FLOOR_ORDER.indexOf(selectedFloor ?? 12);
-    if (i < 0) i = FLOOR_ORDER.indexOf(12);
+    const start = B.defaultFloor ?? ix.floorsUp.find((f) => f.kind === 'residential')?.id ?? FLOOR_ORDER[0];
+    let i = FLOOR_ORDER.indexOf(selectedFloor ?? start);
+    if (i < 0) i = FLOOR_ORDER.indexOf(start);
     i = Math.max(0, Math.min(FLOOR_ORDER.length - 1, i + dir));
     const f = FLOOR_ORDER[i];
-    const isB = typeof f === 'string' && f.startsWith('B');
+    const isB = kindOf(f) === 'basement';
     if (isB !== basementsOn) setBasements(isB);
     selectFloor(f, { fly: true, source: 'key' });
   }
-  const VIEW_KEYS = { Digit1: 'home', Digit2: 'north', Digit3: 'east', Digit4: 'south', Digit5: 'west', Digit6: 'top', Digit0: 'context' };
+  // digit keys: 1–9 walk viewKeys, 0 is 'context' (the surroundings) when the building has one
+  const VIEW_KEYS = {};
+  (B.viewKeys ?? Object.keys(PRESETS)).filter((k) => k !== 'context').slice(0, 9).forEach((k, i) => { VIEW_KEYS[`Digit${i + 1}`] = k; });
+  if (PRESETS.context) VIEW_KEYS.Digit0 = 'context';
   const nav = createKeyboardNav({
     container,
     dom: renderer.domElement,
@@ -568,7 +591,7 @@ export function createExplorer(container, hooks = {}) {
     controls,
     bounds: { minX: -3000, maxX: 3000, minZ: -3000, maxZ: 3000 },
     // tap Space: the building ↔ its real surroundings
-    onSpaceTap: () => setView2(lastView === 'context' ? 'home' : 'context'),
+    onSpaceTap: () => { if (PRESETS.context) setView2(lastView === 'context' ? 'home' : 'context'); },
     onSpaceHold: (held) => hooks.onSpace?.(held),
     onFocusChange: (f) => hooks.onFocusChange?.(f),
     onInteract: interact,
@@ -578,18 +601,19 @@ export function createExplorer(container, hooks = {}) {
       if (code === 'PageUp' || code === 'BracketRight') { stepFloor(1); return true; }
       if (code === 'PageDown' || code === 'BracketLeft') { stepFloor(-1); return true; }
       if (code === 'KeyN') { setTimeOfDay(mode === 'day' ? 'dusk' : 'day'); return true; }
-      if (code === 'KeyB') {
+      if (code === 'KeyB' && B.features?.basements !== false && FLOOR_ORDER.some((f) => kindOf(f) === 'basement')) {
         const on = !basementsOn; setBasements(on);
-        if (on) selectFloor('B1', { source: 'key' }); else { clearSelection(); hooks.onPanelClose?.(); }
+        const top = [...ix.floorsUp].reverse().find((f) => f.kind === 'basement');
+        if (on) selectFloor(top.id, { source: 'key' }); else { clearSelection(); hooks.onPanelClose?.(); }
         return true;
       }
-      if (code === 'KeyK') {
+      if (code === 'KeyK' && B.features?.lifts !== false) {
         const on = !liftsOn; if (on) { hooks.onPanelClose?.(); } setLifts(on);
         return true;
       }
       if (code === 'KeyL') { setHotspotsVisible(!hotspotsOn); return true; }
       if (code === 'KeyC') { ctxOn = !ctxOn; hooks.onContextLabels?.(ctxOn); return true; }
-      if (code === 'KeyT') { if (tour) stopTour(); else { clearSelection(); hooks.onPanelClose?.(); if (basementsOn) setBasements(false); startTour(TOUR); } return true; }
+      if (code === 'KeyT' && TOUR.length) { if (tour) stopTour(); else { clearSelection(); hooks.onPanelClose?.(); if (basementsOn) setBasements(false); startTour(TOUR); } return true; }
       if (code === 'KeyH' || code === 'Slash') { hooks.onHelp?.(); return true; }
       if (code === 'Enter' && selected) { hooks.onEnterUnit?.(selected); return true; }
       if (code === 'Backspace' || code === 'Delete') { clearSelection(); hooks.onPanelClose?.(); return true; }
@@ -599,7 +623,7 @@ export function createExplorer(container, hooks = {}) {
 
   // ---------- real surroundings (OpenStreetMap + brochure landmarks) ----------
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  fetch('/data/giftcity.json')
+  if (B.cityDataUrl && campus.attachSurroundings) fetch(B.cityDataUrl)
     .then((r) => r.json())
     .then((data) => {
       if (disposed) return;
@@ -689,7 +713,7 @@ export function createExplorer(container, hooks = {}) {
   }
   loop();
   // DEV: target for the verify-3d checker (@austial/city3d/dev)
-  if (import.meta.env.DEV) (window.__check3dTargets ??= new Map()).set('explorer', () => ({
+  if (DEV) (window.__check3dTargets ??= new Map()).set('explorer', () => ({
     scene, camera, renderer, controls, labels: labelLayer, groundY: 0,
     render: () => { controls.update(); updateLabels(); renderer.render(scene, camera); },
   }));
@@ -705,10 +729,13 @@ export function createExplorer(container, hooks = {}) {
     setHotspotsVisible,
     focus() { nav.focus(); },
     get floor() { return selectedFloor; },
+    /** the building being explored, and its derived lookups */
+    building: B,
+    index: ix,
     resize,
     dispose() {
       disposed = true;
-      if (import.meta.env.DEV) window.__check3dTargets?.delete('explorer');
+      if (DEV) window.__check3dTargets?.delete('explorer');
       zoom.dispose();
       cancelAnimationFrame(rafId);
       hideHome();
