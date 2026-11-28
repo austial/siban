@@ -15,6 +15,7 @@ Sobha Elysia, before the East Gate).
 
 Usage
   python3 scripts/build_giftcity.py [cached_overpass.json]
+  python3 scripts/build_giftcity.py --gates-only     # re-place the gates in the existing JSON
 Output coordinates are metres, origin at the centre of Siban's plot,
 x = east, z = south (same convention as the campus model).
 """
@@ -43,6 +44,123 @@ QUERY = f"""[out:json][timeout:120];
 out body geom;"""
 
 
+# Gates: the brochure pixel gives a rough position (the affine fit can be 100 m off),
+# then each gate is snapped onto its road and turned to span it:
+#   road   — snap to this named road (otherwise the nearest main road, >= 12 m wide)
+#   inset  — slide back along that road to this many metres inside its junction with
+#            the highway (NH 48), where the entry gate stands
+#   osm    — an OSM barrier=gate node (lat, lon) that is the gate itself
+GATES = [
+    ('East Gate', (1395, 545), {'road': 'Shram Marg', 'inset': 45}),  # Shram Marg entry from NH 48 (bus stop "GIFT East Gate")
+    ('West Gate', (418, 388), {'road': 'GIFT City Road'}),
+    ('South Gate', (762, 912), {}),
+    ('Custom Gate 2', (752, 880), {'osm': (23.1515, 72.68426)}),       # node 11957768443, GIFT City Road
+]
+
+
+def r1(v):
+    return round(v, 1)
+
+
+def _segs(road):
+    p = road['p']
+    return [(p[i], p[i + 1]) for i in range(len(p) - 1)]
+
+
+def _nearest_on(roads, x, y):
+    """Nearest point on any of `roads`: (distance, road, segment index, t, point)."""
+    best = None
+    for rd in roads:
+        for i, (a, b) in enumerate(_segs(rd)):
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            L = dx * dx + dy * dy
+            if not L: continue
+            t = max(0.0, min(1.0, ((x - a[0]) * dx + (y - a[1]) * dy) / L))
+            px, py = a[0] + t * dx, a[1] + t * dy
+            dd = math.hypot(x - px, y - py)
+            if best is None or dd < best[0]: best = (dd, rd, i, t, (px, py))
+    return best
+
+
+def _heading(seg):
+    (a, b) = seg
+    return math.atan2(b[1] - a[1], b[0] - a[0])
+
+
+def _crossing_near(roads, rd, q, ang, radius):
+    """True if a road that crosses (rather than continues) `rd` comes within `radius` of q."""
+    for other in roads:
+        if other is rd or other['w'] < 7: continue
+        hit = _nearest_on([other], *q)
+        if hit and hit[0] < radius and abs(math.sin(_heading(_segs(other)[hit[2]]) - ang)) > 0.35:
+            return True
+    return False
+
+
+def place_gates(roads, gates):
+    """Snap each gate onto its road and span it. Returns [{n, x, z, a (road heading, rad), w (gate span, m), ex, ez}]."""
+    LL = lambda lat, lon: ((lon - LON0_G) * KX_G, -(lat - LAT0_G) * KY)
+    trunks = [r for r in roads if r['c'] in ('trunk', 'motorway')]
+    res = []
+    for name, (ex, ey), rule in gates:
+        if 'osm' in rule:
+            ex, ey = LL(*rule['osm'])
+        pool = [r for r in roads if r.get('n') == rule['road']] if 'road' in rule else \
+               [r for r in roads if r['w'] >= 12 and r['c'] not in ('trunk', 'motorway')]
+        cands = []  # (score, point, road, heading)
+        for rd in pool:
+            for seg in _segs(rd):
+                (a, b) = seg
+                L = math.hypot(b[0] - a[0], b[1] - a[1])
+                if L == 0 or min(math.hypot(a[0] - ex, a[1] - ey), math.hypot(b[0] - ex, b[1] - ey)) > 400: continue
+                ang = _heading(seg)
+                for k in range(int(L // 2) + 1):
+                    f = min(1.0, k * 2 / L)
+                    q = (a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]))
+                    dd = math.hypot(q[0] - ex, q[1] - ey)
+                    if dd > 400: continue
+                    if 'inset' in rule:
+                        # entry gate: `inset` metres clear of the highway's edge, as near the highway as that allows
+                        tr = _nearest_on(trunks, *q)
+                        clear = tr[0] - tr[1]['w'] / 2
+                        if clear < rule['inset']: continue
+                        score = clear
+                    else:
+                        if 'osm' not in rule and _crossing_near(roads, rd, q, ang, 20): continue  # not inside a junction
+                        score = dd
+                    cands.append((score, q, rd, ang))
+        score, (px, py), rd, ang = min(cands, key=lambda c: c[0])
+        # a dual carriageway is two parallel ways side by side: span both, centred between them
+        span = rd['w'] + 6
+        ux, uy = math.cos(ang), math.sin(ang)
+        for other in roads:
+            if other is rd or other['w'] < 8 or other['c'] in ('trunk', 'motorway'): continue
+            hit = _nearest_on([other], px, py)
+            if not hit or hit[0] > 26: continue
+            if abs(math.sin(_heading(_segs(other)[hit[2]]) - ang)) > 0.3: continue   # a crossing road
+            vx, vy = hit[4][0] - px, hit[4][1] - py
+            if abs(vx * ux + vy * uy) > 6 or abs(-vx * uy + vy * ux) < 5: continue  # same road continuing
+            px, py = (px + hit[4][0]) / 2, (py + hit[4][1]) / 2
+            span = hit[0] + (rd['w'] + other['w']) / 2 + 6
+            break
+        print(f'gate {name}: estimate ({ex:.0f}, {ey:.0f}) -> on {rd.get("n") or rd["c"]} ({px:.0f}, {py:.0f}), '
+              f'moved {math.hypot(px - ex, py - ey):.0f} m, span {span:.0f} m')
+        res.append({'n': name, 'x': r1(px), 'z': r1(py), 'a': round(ang, 3), 'w': r1(span), 'ex': r1(ex), 'ez': r1(ey)})
+    return res
+
+if '--gates-only' in sys.argv:
+    # re-place the gates in the existing map data, without downloading the network again
+    data = json.load(open(OUT))
+    LAT0_G, LON0_G = data['origin']['lat'], data['origin']['lon']
+    KX_G = 111320 * math.cos(math.radians(LAT0_G))
+    KY = 110574
+    old = {g['n']: g for g in data['gates']}
+    est = [(n, (old[n].get('ex', old[n]['x']), old[n].get('ez', old[n]['z'])), rule) for n, _px, rule in GATES]
+    data['gates'] = place_gates(data['roads'], est)
+    json.dump(data, open(OUT, 'w'), separators=(',', ':'))
+    sys.exit(0)
+
+
 def load():
     if len(sys.argv) > 1:
         return json.load(open(sys.argv[1]))
@@ -62,14 +180,11 @@ LAT0 = sum(p['lat'] for p in sg) / len(sg)
 LON0 = sum(p['lon'] for p in sg) / len(sg)
 KX = 111320 * math.cos(math.radians(LAT0))
 KY = 110574
+LAT0_G, LON0_G, KX_G = LAT0, LON0, KX
 
 
 def xy(p):
     return ((p['lon'] - LON0) * KX, -(p['lat'] - LAT0) * KY)
-
-
-def r1(v):
-    return round(v, 1)
 
 
 def centroid(pts):
@@ -377,12 +492,6 @@ AREA_LABELS = [
     ('National Highway 48', (1330, 720), 'road'),
     ('Gandhinagar Bypass Road', (900, 40), 'road'),
 ]
-GATES = [
-    ('East Gate', (1395, 545)),
-    ('West Gate', (418, 388)),
-    ('South Gate', (762, 912)),
-    ('Custom Gate 2', (752, 880)),
-]
 
 
 def dist_to_roads(x, y):
@@ -460,9 +569,7 @@ print('landmarks:', placed)
 for name, px, kind in AREA_LABELS:
     x, y = AFF(*px)
     out['labels'].append({'n': name, 'x': r1(x), 'z': r1(y), 'k': kind})
-for name, px in GATES:
-    x, y = AFF(*px)
-    out['gates'].append({'n': name, 'x': r1(x), 'z': r1(y)})
+out['gates'] = place_gates(out['roads'], [(name, AFF(*px), rule) for name, px, rule in GATES])
 
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 json.dump(out, open(OUT, 'w'), separators=(',', ':'))

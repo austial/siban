@@ -277,6 +277,23 @@ export function signTexture(text, { font = '600 220px Poppins, Inter, sans-serif
   return t;
 }
 
+// GIFT City gate fascia: name on a dark panel with a copper rule (same art both faces).
+export function gateSignTexture(name) {
+  const W = 1024, H = 160;
+  const [c, g] = canvas(W, H);
+  g.fillStyle = '#2b2f33'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#c8935f'; g.fillRect(0, H - 14, W, 6);
+  g.fillStyle = '#f3efe8'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  let size = 84;
+  g.font = `600 ${size}px Poppins, Inter, sans-serif`;
+  const label = String(name).toUpperCase();
+  while (g.measureText(label).width > W - 260 && size > 30) { size -= 4; g.font = `600 ${size}px Poppins, Inter, sans-serif`; }
+  g.fillText(label, W / 2 + 60, H / 2 - 4);
+  g.font = '600 40px Poppins, Inter, sans-serif'; g.fillStyle = '#c8935f';
+  g.textAlign = 'left'; g.fillText('GIFT', 40, H / 2 - 22); g.fillText('CITY', 40, H / 2 + 22);
+  return tex(c, { repeat: false });
+}
+
 export function trussTexture() {
   const [c, g] = canvas(512, 128);
   g.clearRect(0, 0, 512, 128);

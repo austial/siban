@@ -581,7 +581,7 @@ export function createExplorer(container, hooks = {}) {
         el.innerHTML = l.kind === 'bldg' ? `${esc(l.name)}${l.approx ? '<i>≈</i>' : ''}` : esc(l.name);
         labelLayer.appendChild(el);
         // nearby context only; the GIFT City map section covers the wider city
-        labels.push({ el, pos: l.pos, ctx: true, range: l.kind === 'area' ? 2600 : Math.min(l.range, 1500) });
+        labels.push({ el, pos: l.pos, ctx: true, range: l.kind === 'gate' ? Infinity : l.kind === 'area' ? 2600 : Math.min(l.range, 1500) });
       }
       hooks.onSurroundings?.();
     })

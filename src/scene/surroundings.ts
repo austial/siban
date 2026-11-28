@@ -18,7 +18,8 @@ export interface CityData {
   plazas: XZ[][];
   rail: { p: XZ[]; k: string }[];
   labels: { n: string; x: number; z: number; k: string }[];
-  gates: { n: string; x: number; z: number }[];
+  /** a = road heading (rad, atan2(dz, dx)), w = span across the road in metres */
+  gates: { n: string; x: number; z: number; a?: number; w?: number }[];
 }
 
 export interface SurroundLabel {
@@ -226,17 +227,52 @@ export function buildSurroundings(data: CityData, opts: SurroundOptions = {}) {
   }
 
   // ---------- gates ----------
+  // A portal spanning its road: two stone piers, a lit name fascia (both faces), a guard
+  // booth and boom barriers. Placed by scripts/build_giftcity.py on the real road.
   {
-    const mat = track(new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.6 }));
-    const pillar = track(new THREE.BoxGeometry(2.2, 12, 2.2));
-    const beamGeo = track(new THREE.BoxGeometry(22, 2.4, 3));
+    const stone = track(new THREE.MeshStandardMaterial({ color: 0xb9a88f, roughness: 0.85 }));
+    const dark = track(new THREE.MeshStandardMaterial({ color: 0x2b2f33, roughness: 0.55, metalness: 0.3 }));
+    const copper = track(new THREE.MeshStandardMaterial({ color: 0xb87a4b, roughness: 0.4, metalness: 0.6 }));
+    const booth = track(new THREE.MeshStandardMaterial({ color: 0xeeeae2, roughness: 0.7 }));
+    const glass = track(new THREE.MeshStandardMaterial({ color: 0x6f8796, roughness: 0.2, metalness: 0.4, emissive: 0xffd9a0, emissiveIntensity: 0 }));
+    nightMats.push({ mat: glass, day: 0, night: 0.6 });
+    const boomMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, map: track(T.hazardTexture()) }));
+    const H = 16;
     for (const gt of data.gates) {
-      for (const dx of [-9, 9]) {
-        const p = new THREE.Mesh(pillar, mat);
-        p.position.set(gt.x + dx, 6, gt.z); p.castShadow = true; group.add(p);
+      const span = gt.w ?? 24;
+      const g = new THREE.Group();
+      g.position.set(gt.x, 0, gt.z);
+      // local x runs across the road, local z along it
+      g.rotation.y = -(gt.a ?? 0) - Math.PI / 2;
+      const half = span / 2 + 2;
+      for (const sx of [-1, 1]) {
+        const pier = new THREE.Mesh(track(new THREE.BoxGeometry(3.4, H, 3.4)), stone);
+        pier.position.set(sx * half, H / 2, 0); pier.castShadow = true; g.add(pier);
+        const cap = new THREE.Mesh(track(new THREE.BoxGeometry(4.2, 0.8, 4.2)), copper);
+        cap.position.set(sx * half, H + 0.4, 0); g.add(cap);
       }
-      const beam = new THREE.Mesh(beamGeo, mat);
-      beam.position.set(gt.x, 12.6, gt.z); beam.castShadow = true; group.add(beam);
+      // fascia beam with the gate's name on both faces
+      const sign = track(new THREE.MeshStandardMaterial({ map: track(T.gateSignTexture(gt.n)), roughness: 0.5, emissive: 0xffffff, emissiveIntensity: 0 }));
+      sign.emissiveMap = sign.map;
+      nightMats.push({ mat: sign, day: 0, night: 0.85 });
+      const beamLen = half * 2 + 3.4;
+      const beam = new THREE.Mesh(track(new THREE.BoxGeometry(beamLen, 3.2, 2.4)), [dark, dark, dark, dark, sign, sign]);
+      beam.position.set(0, H - 2.4, 0); beam.castShadow = true; g.add(beam);
+      const rule = new THREE.Mesh(track(new THREE.BoxGeometry(beamLen + 0.6, 0.5, 2.8)), copper);
+      rule.position.set(0, H - 0.6, 0); g.add(rule);
+      // guard booth beside the right-hand pier, boom barriers across each half
+      const bth = new THREE.Mesh(track(new THREE.BoxGeometry(3.2, 3, 3.2)), booth);
+      bth.position.set(half + 4.2, 1.5, 0); bth.castShadow = true; g.add(bth);
+      const win = new THREE.Mesh(track(new THREE.BoxGeometry(3.3, 1.1, 3.3)), glass);
+      win.position.set(half + 4.2, 1.9, 0); g.add(win);
+      const roof = new THREE.Mesh(track(new THREE.BoxGeometry(4.2, 0.35, 4.2)), dark);
+      roof.position.set(half + 4.2, 3.2, 0); g.add(roof);
+      for (const sx of [-1, 1]) {
+        const boom = new THREE.Mesh(track(new THREE.BoxGeometry(half - 1.6, 0.22, 0.22)), boomMat);
+        boom.position.set(sx * (half / 2 + 0.1), 1.1, sx * 1.4); g.add(boom);
+      }
+      g.traverse((o) => { (o as THREE.Mesh).receiveShadow = true; });
+      group.add(g);
     }
   }
 
@@ -338,7 +374,8 @@ export function buildSurroundings(data: CityData, opts: SurroundOptions = {}) {
     if (l.k === 'landmark') labels.push({ name: l.n, pos: new THREE.Vector3(l.x, 34, l.z), kind: 'bldg', range: 2600, sub: 'Landmark' });
     else labels.push({ name: l.n, pos: new THREE.Vector3(l.x, 4, l.z), kind: 'area', range: 5200, sub: l.k });
   }
-  for (const g of data.gates) labels.push({ name: g.n, pos: new THREE.Vector3(g.x, 18, g.z), kind: 'gate', range: 2600 });
+  // gates are wayfinding: their labels show at any distance
+  for (const g of data.gates) labels.push({ name: g.n, pos: new THREE.Vector3(g.x, 22, g.z), kind: 'gate', range: Infinity });
 
   return {
     group,
