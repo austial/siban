@@ -28,8 +28,8 @@ export const UNIT_TYPES: Record<string, UnitType> = Object.fromEntries([
   t('studio-3', 'studio', 'Studio Apartment · Type 3', 'A & E', 31.82, 28.46, [['Studio', '2.90 × 4.05 m'], ['Balcony', '2.90 × 1.05 m'], ['Kitchen / Dining', '4.20 × 2.17 m'], ['Toilet', '1.20 × 2.35 m'], ['Utility', '1.20 × 1.05 m']]),
   t('studio-4', 'studio', 'Studio Apartment · Type 4', 'E', 34.52, 29.81, [['Studio', '3.18 × 3.97 m'], ['Balcony', '1.69 × 1.00 m'], ['Kitchen / Dining', '3.12 × 2.65 m'], ['Walk-in wardrobe', '1.60 × 3.10 m'], ['Toilet', '2.12 × 1.22 m']]),
   // Studio 4_1 (E-201, E-214 — the sheet's note reads "A-201, 214" but this type exists only in Block E): the same
-  // plan without the balcony; BUP is the printed 34.52 less the 1.69 m² balcony, carpet is unchanged
-  { ...t('studio-4-nb', 'studio', 'Studio Apartment · Type 4 · Without balcony', 'E', 32.83, 29.81, [['Studio', '3.18 × 3.97 m'], ['Kitchen / Dining', '3.12 × 2.65 m'], ['Walk-in wardrobe', '1.60 × 3.10 m'], ['Toilet', '2.12 × 1.22 m']]), plan: '/img/units/studio-4.webp' },
+  // plan without the balcony; BUP is the printed 34.52 less the 1.69 m² balcony, carpet is unchanged; neither brochure PDF has the area sheet the studio sheet refers to
+  { ...t('studio-4-nb', 'studio', 'Studio Apartment · Type 4 · Without balcony · built-up area approx.', 'E', 32.83, 29.81, [['Studio', '3.18 × 3.97 m'], ['Kitchen / Dining', '3.12 × 2.65 m'], ['Walk-in wardrobe', '1.60 × 3.10 m'], ['Toilet', '2.12 × 1.22 m']]), plan: '/img/units/studio-4.webp' },
   t('studio-5', 'studio', 'Studio Apartment · Type 5', 'A & E', 32.17, 27.78, [['Studio', '2.90 × 3.85 m'], ['Balcony', '2.90 × 1.05 m'], ['Kitchen / Dining', '4.20 × 2.17 m'], ['Toilet', '1.20 × 2.35 m'], ['Utility', '1.20 × 0.82 m']]),
 
   t('1bhk-t1', '1bhk', '1 BHK · Type 1', 'B & D', 47.5, 42.99, [['Living / Dining', '3.05 × 4.30 m'], ['Balcony', '3.05 × 1.05 m'], ['Kitchen', '4.15 × 2.32 m'], ['Toilet', '2.11 × 1.38 m'], ['Bedroom', '3.21 × 3.42 m']]),
