@@ -545,7 +545,8 @@ export function buildCampus(renderer) {
 
   // ---------- site: the actual plot (Plot 46 K & L) ----------
   // The plot outline comes from OpenStreetMap; in this (plan-aligned) frame it is
-  // ≈ 85.6 m × 131.4 m centred on the building. Plan x = PX0 … PX1, y = PY0 … PY1.
+  // ≈ 85.6 m × 131.4 m centred on SITE.center (the plot centre, not the envelope centre).
+  // Plan x = PX0 … PX1, y = PY0 … PY1.
   const PX0 = CX - 42.8, PX1 = CX + 42.8, PY0 = CZ - 65.7, PY1 = CZ + 65.7;
   const groundTex = T.grassTexture();
   groundTex.repeat.set(260, 260);

@@ -91,7 +91,12 @@ export const MASSES = [
 
 export const SITE = {
   envelope: { x: [0, 54.5], y: [0, 144] },
-  center: { x: 27, y: 72 },
+  // The plan point that sits at the plot centre (scene origin). The envelope's own centre is
+  // (27, 72); the OSM plot (85.6 × 131.4 m) is shorter than the 144 m envelope, so centred on it
+  // Block A overhung Shram Marg by 2.3 m. y = 78 slides the building 6 m north along its axis
+  // (3.7 m clear of the road edge, no other building touched). The 6 m is a chosen setback, not
+  // a surveyed value: the brochure gives no site plan with road offsets.
+  center: { x: 27, y: 78 },
 };
 
 // slot: [unitNo, side, from, to, typicalType, cornerSide?, opts?]

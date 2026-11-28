@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { textures as T, type CityModelContext } from '@austial/city3d';
-import { MASSES, GROUND_H, PODIUM_H, ROOF_Y, REFUGE_FLOORS, floorBase } from '../data/layout';
+import { MASSES, SITE, GROUND_H, PODIUM_H, ROOF_Y, REFUGE_FLOORS, floorBase } from '../data/layout';
 
 /**
  * Siban on the GIFT City map: a low-detail model (glazed retail base, club level with lawn and
@@ -14,7 +14,7 @@ export function createSibanCityModel({ renderer, track, night }: CityModelContex
     const L2 = GROUND_H + PODIUM_H;
     const CROWN = floorBase(34);
     const PARAPET = ROOF_Y + 2.6;
-    const CX = 27, CZ = 72; // plan centre of the building envelope
+    const CX = SITE.center.x, CZ = SITE.center.y; // plan point at the plot centre
     const f = T.facadeTextures();
     const facadeMat = track(new THREE.MeshStandardMaterial({ map: f.map, roughnessMap: f.roughnessMap, roughness: 0.85, emissive: 0xffffff, emissiveMap: f.emissiveMap, emissiveIntensity: 0.05 }));
     night(facadeMat, 0.05, 1.1);
