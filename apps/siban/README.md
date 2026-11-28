@@ -40,6 +40,21 @@ Both can be re-enabled in `vite.config.ts` if you drop the post-obfuscation mini
 | `public/img/*` | Logos, brochure plans, floor plans, renders |
 | `public/brochures` | The three PDF brochures (downloads behind the enquiry form) |
 
+## Home types and positions
+
+Each home's type comes from the key plan on its type sheet (`public/img/units`, top right), and its position from the party walls on the typical floor plan (`public/img/plans/typical.webp`). Both are set in `SLOTS` in `src/data/layout.ts`. The type sheets are drawn north-up, and many homes are the drawing reflected:
+
+- `mirror: true`: the home is its type sheet mirrored. For example, E-x01 and E-x14 are both Studio Type 4, back to back, so E-x14 is mirrored. A home reflected across its block's centre line or across the corridor has the opposite flag. Block A is Block E reflected north–south, so each A home has the opposite flag to its E counterpart.
+- `entry`: the way the front door faces when it is not the corridor side. Corner homes open off the end of the corridor (the 2 BHK Type 1 corners of E and A, and the 2.5 BHK Type 1 corners of C).
+- `span`: the home's extent across the block, for corners that take half its depth.
+
+Each flag was checked by overlaying the traced walls on the typical floor plan, as drawn and mirrored. The explorer mirrors the 3D home; the floor-plan image in the side panel stays as printed.
+
+Approximate or not modelled:
+
+- Penthouses (floors 34–35) still reuse the typical grid with mapped types. The brochure's penthouse plan has fewer, larger duplexes.
+- The Studio Type 4 balcony variants (small balconies on 2901/2914/3101/3114, none on 201/214) are not modelled.
+
 ## The per-home 3D dollhouse
 
 Each home's 3D model is **traced from its brochure plan drawing**, so room sizes and positions match the plan:

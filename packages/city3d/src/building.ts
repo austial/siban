@@ -75,6 +75,10 @@ export interface UnitDef {
   rect: Rect2;
   facing?: string;
   status?: 'available' | 'sold' | 'hold';
+  /** the plan drawing is mirrored at this position (its partner across a block's centre line is drawn as is) */
+  mirror?: boolean;
+  /** the way the entrance faces when it is not the corridor side, e.g. corner homes off the corridor's end */
+  entry?: 'n' | 's' | 'e' | 'w';
 }
 
 export interface AmenityDef {

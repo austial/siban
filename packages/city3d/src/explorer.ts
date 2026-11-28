@@ -375,7 +375,11 @@ export function createExplorer(container: HTMLElement, building: Building, hooks
       if (token !== homeToken || disposed) return;
       const built = buildPlanModel(data, planTex.get(type.plan));
       const g = new THREE.Group();
-      built.levels.forEach((lv, i) => { lv.position.y = i * FLOOR_H; g.add(lv); });
+      // a mirrored home is the drawing flipped left-right before it is turned to face the corridor
+      const body = new THREE.Group();
+      if (u.mirror) body.scale.x = -1;
+      g.add(body);
+      built.levels.forEach((lv, i) => { lv.position.y = i * FLOOR_H; body.add(lv); });
       placeHome(g, data.levels[0], u);
       scene.add(g);
       home = { group: g, dispose: built.dispose };
@@ -400,8 +404,10 @@ export function createExplorer(container: HTMLElement, building: Building, hooks
   }
   /** Turn the drawing so its entrance faces the corridor, then sit it on the home's footprint. */
   function placeHome(g, L, u) {
-    const es = L.entrySide || 's';
-    const want = CORRIDOR[u.side];
+    // flipping the drawing left-right also swaps an east/west entrance
+    const es0 = L.entrySide || 's';
+    const es = u.mirror && (es0 === 'e' || es0 === 'w') ? (es0 === 'e' ? 'w' : 'e') : es0;
+    const want = u.entry ?? CORRIDOR[u.side]; // corner homes open off the corridor's end
     const [ex, ez] = DIR[es], [wx, wz] = DIR[want];
     let th = 0;
     for (let k = 0; k < 4; k++) {
@@ -410,9 +416,15 @@ export function createExplorer(container: HTMLElement, building: Building, hooks
     }
     g.rotation.y = th;
     const c = Math.cos(th), sn = Math.sin(th);
-    const [b0, b1, b2, b3] = L.bbox;
+    // the home's footprint is its outer walls: the traced bbox also spans the service shaft the
+    // tracer leaves out, which pushed every home up to ~1 m off its slot
+    const W0 = L.walls?.length ? L.walls : null;
+    const [b0, b1, b2, b3] = W0
+      ? [Math.min(...W0.map((w) => w[0])), Math.min(...W0.map((w) => w[1])), Math.max(...W0.map((w) => w[2])), Math.max(...W0.map((w) => w[3]))]
+      : L.bbox;
+    const [f0, f2] = u.mirror ? [-b2, -b0] : [b0, b2];
     const xs = [], zs = [];
-    for (const [x, z] of [[b0, b1], [b2, b1], [b0, b3], [b2, b3]]) { xs.push(x * c + z * sn); zs.push(-x * sn + z * c); }
+    for (const [x, z] of [[f0, b1], [f2, b1], [f0, b3], [f2, b3]]) { xs.push(x * c + z * sn); zs.push(-x * sn + z * c); }
     const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
     const r = u.rect;
     let tx, tz;

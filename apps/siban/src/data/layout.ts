@@ -94,36 +94,53 @@ export const SITE = {
   center: { x: 27, y: 72 },
 };
 
-// slot: [unitNo, side, from, to, typicalType, cornerSide?]
-const S = (no, side, a, b, type, corner) => ({ no, side, a, b, type, corner });
+// slot: [unitNo, side, from, to, typicalType, cornerSide?, opts?]
+// opts.geom: the block whose corridor geometry the home sits on (C-09 / C-10 sit on the spine)
+// opts.entry: the way the entrance faces when it is not the corridor side (corner homes open
+//   off the end of the corridor); opts.span: the home's extent across the block (plan metres)
+// opts.mirror: the home is the brochure drawing mirrored (its partner across the block's centre
+//   line or the corridor is drawn as is) — see the README "Home types and positions"
+// Types from the key plans on each type sheet; positions from the party walls of the
+// "4,6,10,12,…" typical floor plan (Block E/A walls at 8.6, 13.3, 20.2, 27.1, 33.9, 40.8, 45.5;
+// spine walls at 37.5, 42.2, 51.3, 60.4, 67.3, 72.0, 76.6, 83.6, 92.7, 101.8, 106.4).
+const S = (no, side, a, b, type, corner, opts = {}) => ({ no, side, a, b, type, corner, ...opts });
+const M = { mirror: true };
 
 export const SLOTS = {
+  // E: the sheets drawn as is face the corridor; a mirrored home is its neighbour's reflection
   E: [
-    S('04', 'N', 1.3, 9.0, '2bhk-t1', 'W'), S('05', 'N', 9.0, 14.5, 'studio-3'), S('06', 'N', 14.5, 20.3, 'studio-5'),
-    S('07', 'N', 20.3, 27.0, '1bhk-t4'), S('08', 'N', 27.0, 33.8, '1bhk-t4'), S('09', 'N', 33.8, 39.5, 'studio-5'),
-    S('10', 'N', 39.5, 45.5, 'studio-3'), S('11', 'N', 45.5, 52.8, '2bhk-t1', 'E'),
-    S('03', 'S', 1.3, 9.0, '2bhk-t1', 'W'), S('02', 'S', 13.5, 20.3, '1bhk-t3'), S('01', 'S', 20.3, 27.0, 'studio-4'),
-    S('14', 'S', 27.0, 33.8, 'studio-4'), S('12/A', 'S', 33.8, 38.5, '1bhk-t3'), S('12', 'S', 45.5, 52.8, '2bhk-t1', 'E'),
+    S('04', 'N', 1.3, 8.6, '2bhk-t1', 'W', { entry: 'e', span: [1.8, 10.55] }), S('05', 'N', 8.6, 13.3, 'studio-3'), S('06', 'N', 13.3, 20.2, '1bhk-t4'),
+    S('07', 'N', 20.2, 27.1, '1bhk-t4', undefined, M), S('08', 'N', 27.1, 33.9, '1bhk-t4'), S('09', 'N', 33.9, 40.8, '1bhk-t4', undefined, M),
+    S('10', 'N', 40.8, 45.5, 'studio-3', undefined, M), S('11', 'N', 45.5, 52.8, '2bhk-t1', 'E', { entry: 'w', span: [1.8, 10.55], ...M }),
+    S('03', 'S', 1.3, 8.6, '2bhk-t1', 'W', { entry: 'e', span: [10.55, 19.6], ...M }), S('02', 'S', 13.3, 20.2, '1bhk-t3'), S('01', 'S', 20.2, 27.1, 'studio-4'),
+    S('14', 'S', 27.1, 33.9, 'studio-4', undefined, M), S('12/A', 'S', 33.9, 38.6, 'studio-5', undefined, M), S('12', 'S', 45.5, 52.8, '2bhk-t1', 'E', { entry: 'w', span: [10.55, 19.6] }),
   ],
+  // A: Block E reflected north–south, so each home has the opposite flag to its E counterpart
   A: [
-    S('12', 'N', 1.3, 9.0, '2bhk-t1', 'W'), S('12/A', 'N', 13.5, 20.3, '1bhk-t3'), S('01', 'N', 20.3, 33.8, '2bhk-t5'),
-    S('02', 'N', 33.8, 38.5, '1bhk-t3'), S('03', 'N', 45.5, 52.8, '2bhk-t1', 'E'),
-    S('11', 'S', 1.3, 9.0, '2bhk-t1', 'W'), S('10', 'S', 9.0, 14.5, 'studio-3'), S('09', 'S', 14.5, 20.3, 'studio-5'),
-    S('08', 'S', 20.3, 27.0, '1bhk-t4'), S('07', 'S', 27.0, 33.8, '1bhk-t4'), S('06', 'S', 33.8, 39.5, 'studio-5'),
-    S('05', 'S', 39.5, 45.5, 'studio-3'), S('04', 'S', 45.5, 52.8, '2bhk-t1', 'E'),
+    S('12', 'N', 1.3, 8.6, '2bhk-t1', 'W', { entry: 'e', span: [124.3, 133.5] }), S('12/A', 'N', 13.3, 20.2, '1bhk-t3', undefined, M), S('01', 'N', 20.2, 33.9, '2bhk-t5'),
+    S('02', 'N', 33.9, 38.6, 'studio-5'), S('03', 'N', 45.5, 52.8, '2bhk-t1', 'E', { entry: 'w', span: [124.3, 133.5], ...M }),
+    S('11', 'S', 1.3, 8.6, '2bhk-t1', 'W', { entry: 'e', span: [133.5, 142.3], ...M }), S('10', 'S', 8.6, 13.3, 'studio-3', undefined, M), S('09', 'S', 13.3, 20.2, '1bhk-t4', undefined, M),
+    S('08', 'S', 20.2, 27.1, '1bhk-t4'), S('07', 'S', 27.1, 33.9, '1bhk-t4', undefined, M), S('06', 'S', 33.9, 40.8, '1bhk-t4'),
+    S('05', 'S', 40.8, 45.5, 'studio-3'), S('04', 'S', 45.5, 52.8, '2bhk-t1', 'E', { entry: 'w', span: [133.5, 142.3] }),
   ],
+  // C: the 2.5BHK corners open east off the corridor's end; C-04 is the sheet as drawn, C-05 its
+  // north–south reflection (half the block depth each)
   C: [
-    S('05', 'N', 0.8, 9.8, '25bhk-t1', 'W'), S('06', 'N', 9.8, 18.3, '2bhk-t4'), S('07', 'N', 18.3, 25.5, '1bhk-t2'), S('08', 'N', 25.5, 32.2, 'studio-1'),
-    S('04', 'S', 0.8, 9.8, '25bhk-t1', 'W'), S('03', 'S', 9.8, 18.3, '2bhk-t4'), S('02', 'S', 18.3, 25.5, '1bhk-t2'), S('01', 'S', 25.5, 32.2, 'studio-1'),
+    S('05', 'N', 0.8, 9.8, '25bhk-t1', 'W', { entry: 'e', span: [63.0, 72.1], ...M }), S('06', 'N', 9.8, 18.4, '2bhk-t4'), S('07', 'N', 18.4, 25.3, '1bhk-t2'), S('08', 'N', 25.3, 32.0, '1bhk-t2', undefined, M),
+    S('04', 'S', 0.8, 9.8, '25bhk-t1', 'W', { entry: 'e', span: [72.1, 81.0] }), S('03', 'S', 9.8, 18.4, '2bhk-t4', undefined, M), S('02', 'S', 18.4, 25.3, '1bhk-t2', undefined, M), S('01', 'S', 25.3, 32.0, '1bhk-t2'),
+    // the two studios on the spine's east side at C's level (studio type 1 sheet: "Block C")
+    S('09', 'E', 67.3, 72.0, 'studio-1', undefined, { geom: 'D' }), S('10', 'E', 72.0, 76.6, 'studio-1', undefined, { geom: 'D', ...M }),
   ],
+  // D / B: the 2.5BHK corners are the sheet turned to face the corridor (D-06 as drawn); D-07 is
+  // its east–west reflection and B-03 / B-02 the north–south reflections of the D pair
   D: [
-    S('06', 'W', 28.5, 38.5, '25bhk-t2', 'N'), S('05', 'W', 38.5, 43.0, 'studio-2'), S('04', 'W', 43.0, 51.5, '2bhk-t3'), S('03', 'W', 51.5, 60.5, '2bhk-t2'),
-    S('07', 'E', 28.5, 38.0, '25bhk-t2', 'N'), S('08', 'E', 43.0, 51.5, '2bhk-t3'), S('01', 'E', 51.5, 60.5, '2bhk-t2'),
-    S('02', 'E', 60.5, 67.5, '1bhk-t1'), S('09', 'E', 67.5, 72.3, 'studio-2'), S('10', 'E', 72.3, 77.5, '1bhk-t1'),
+    S('06', 'W', 28.5, 37.5, '25bhk-t2', 'N'), S('05', 'W', 37.5, 42.2, 'studio-2'), S('04', 'W', 42.2, 51.3, '2bhk-t3', undefined, M), S('03', 'W', 51.3, 60.4, '2bhk-t3'),
+    S('07', 'E', 28.5, 37.5, '25bhk-t2', 'N', M), S('08', 'E', 42.2, 51.3, '2bhk-t2'), S('01', 'E', 51.3, 60.4, '2bhk-t2', undefined, M),
+    S('02', 'E', 60.4, 67.3, '1bhk-t1', undefined, M),
   ],
   B: [
-    S('06', 'W', 81.5, 93.5, '2bhk-t2'), S('05', 'W', 93.5, 101.3, '2bhk-t3'), S('04', 'W', 101.3, 106.0, 'studio-2'), S('03', 'W', 106.0, 115.5, '25bhk-t2', 'S'),
-    S('07', 'E', 77.5, 84.0, '1bhk-t1'), S('08', 'E', 84.0, 97.0, '2bhk-t3'), S('01', 'E', 97.0, 101.5, 'studio-2'), S('02', 'E', 106.5, 115.5, '25bhk-t2', 'S'),
+    S('06', 'W', 83.6, 92.7, '2bhk-t3', undefined, M), S('05', 'W', 92.7, 101.8, '2bhk-t3'), S('04', 'W', 101.8, 106.5, 'studio-2', undefined, M), S('03', 'W', 106.5, 115.5, '25bhk-t2', 'S', M),
+    S('07', 'E', 76.6, 83.6, '1bhk-t1'), S('08', 'E', 83.6, 92.7, '2bhk-t2'), S('01', 'E', 92.7, 101.8, '2bhk-t2', undefined, M), S('02', 'E', 106.5, 115.5, '25bhk-t2', 'S'),
   ],
 };
 
@@ -168,16 +185,16 @@ for (let f = 2; f <= 34; f++) if (f !== SKIP_FLOOR) RESIDENTIAL_FLOORS.push(f);
 const FLOOR2_EXCLUDE = new Set(['C-03', 'C-04', 'C-05', 'C-06']);
 // Refuge floors (brochure "8,18,28,33 Refuge floor plan" and floor 13): refuge
 // areas take the place of these homes — E and A east-end refuges, the refuges at
-// both ends of the spine, and the mid-spine refuge skywalk.
-export const REFUGE_EXCLUDE = new Set(['E-12', 'A-03', 'D-07', 'D-10', 'B-02']);
+// both ends of the spine, and the mid-spine refuge skywalk (in place of C-10).
+export const REFUGE_EXCLUDE = new Set(['E-12', 'A-03', 'D-07', 'C-10', 'B-02']);
 
 function slotRect(block, slot) {
-  const b = BLOCKS[block];
+  const b = BLOCKS[slot.geom ?? block];
   if (b.axis === 'x') {
-    const y = slot.side === 'N' ? [b.y[0], b.corridor[0]] : [b.corridor[1], b.y[1]];
+    const y = slot.span ?? (slot.side === 'N' ? [b.y[0], b.corridor[0]] : [b.corridor[1], b.y[1]]);
     return { x: [slot.a, slot.b], y };
   }
-  const x = slot.side === 'W' ? [b.x[0], b.corridor[0]] : [b.corridor[1], b.x[1]];
+  const x = slot.span ?? (slot.side === 'W' ? [b.x[0], b.corridor[0]] : [b.corridor[1], b.x[1]]);
   return { x, y: [slot.a, slot.b] };
 }
 
@@ -210,6 +227,9 @@ for (const floor of RESIDENTIAL_FLOORS) {
         category: type.category,
         facing: facing.join(' + '),
         status: 'available', // replace with live inventory when supplied
+        // the brochure drawing mirrored (penthouses: their own flag)
+        mirror: floor === 34 ? !!slot.phMirror : !!slot.mirror,
+        entry: slot.entry,
       };
       UNITS.push(u);
       UNIT_INDEX.set(id, u);

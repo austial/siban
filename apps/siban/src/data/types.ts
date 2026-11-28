@@ -30,6 +30,10 @@ export interface Unit {
   category: Category;
   facing: string;
   status: 'available' | 'sold' | 'hold';
+  /** the brochure plan drawing mirrored at this position */
+  mirror?: boolean;
+  /** the way the entrance faces, when not towards the corridor (corner homes) */
+  entry?: 'n' | 's' | 'e' | 'w';
 }
 
 export interface Verse {
