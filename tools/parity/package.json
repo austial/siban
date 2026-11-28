@@ -1,0 +1,9 @@
+{
+  "name": "@austial/parity",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Headless visual-parity and tour-safety checks for city3d apps",
+  "bin": { "parity-shoot": "shoot.mjs", "parity-compare": "compare.mjs", "parity-tour": "tour.mjs" },
+  "dependencies": { "pixelmatch": "^7.1.0", "playwright": "1.58.2", "pngjs": "^7.0.0" }
+}

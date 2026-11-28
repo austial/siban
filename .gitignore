@@ -3,3 +3,7 @@ dist
 .DS_Store
 .vercel
 .env*
+
+# parity screenshots
+.parity
+tools/parity/node_modules
