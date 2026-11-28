@@ -9,10 +9,7 @@ import {
 } from '../data/layout';
 import { VERSES, TOUR } from '../data/verses';
 import { UNIT_TYPES } from '../data/unitTypes';
-import { createKeyboardNav } from './keyboardNav';
-import { createSurfaceZoom } from './surfaceZoom';
-import { planFlight } from './flightPath';
-import { buildPlanModel, loadPlan, loadPlanTexture } from '../interior/planModel';
+import { createKeyboardNav, createSurfaceZoom, planFlight, buildPlanModel, loadPlan, loadPlanTexture } from '@austial/city3d';
 
 const OUT = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
 const DIR = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
@@ -691,7 +688,7 @@ export function createExplorer(container, hooks = {}) {
     renderer.render(scene, camera);
   }
   loop();
-  // DEV: target for the verify-3d checker (src/dev/check3d.ts)
+  // DEV: target for the verify-3d checker (@austial/city3d/dev)
   if (import.meta.env.DEV) (window.__check3dTargets ??= new Map()).set('explorer', () => ({
     scene, camera, renderer, controls, labels: labelLayer, groundY: 0,
     render: () => { controls.update(); updateLabels(); renderer.render(scene, camera); },

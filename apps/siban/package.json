@@ -15,6 +15,7 @@
     "tour-check": "node ../../tools/parity/tour.mjs http://localhost:5178/"
   },
   "dependencies": {
+    "@austial/city3d": "workspace:*",
     "leaflet": "1.9.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

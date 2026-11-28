@@ -41,7 +41,7 @@ export default defineConfig(({ command }) => ({
       ? [
           {
             ...Obfuscator({
-              include: ['**/src/**/*.{ts,tsx,js,jsx}'],
+              include: ['**/src/**/*.{ts,tsx,js,jsx}'], // app + workspace package sources
               exclude: ['**/node_modules/**'],
               options: obfuscatorOptions,
             }),
@@ -66,5 +66,8 @@ export default defineConfig(({ command }) => ({
       },
     },
   },
+  // workspace packages are consumed from their TypeScript source (exports "source"),
+  // so dev has HMR across packages and the obfuscator below covers them too
+  resolve: { conditions: ['source', 'module', 'browser', 'development|production'] },
   server: { port: 5178, strictPort: true },
 }));

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { UNIT_TYPES, CATEGORY, toSqft } from '../data/unitTypes';
 import Icon from './Icon';
-import { createInterior, type InteriorApi, type LevelView } from '../interior/interior';
+import { createInterior, type InteriorApi, type LevelView } from '@austial/city3d';
 
 interface Props { typeId: string; label?: string; onClose: () => void }
 

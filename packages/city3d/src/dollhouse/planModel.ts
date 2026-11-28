@@ -39,9 +39,12 @@ const HEAD = 2.2;
 const TILE_H = 2.4; // wall tiles in wet rooms
 
 const planCache = new Map<string, Promise<PlanData>>();
+let planBase = '/data/plans/';
+/** where traced plan JSON lives (default /data/plans/): <base><typeId>.json */
+export function setPlanBase(base: string) { planBase = base.endsWith('/') ? base : base + '/'; planCache.clear(); }
 export function loadPlan(typeId: string): Promise<PlanData> {
   if (!planCache.has(typeId)) {
-    planCache.set(typeId, fetch(`/data/plans/${typeId}.json`).then((r) => {
+    planCache.set(typeId, fetch(`${planBase}${typeId}.json`).then((r) => {
       if (!r.ok) throw new Error(`plan ${typeId}: ${r.status}`);
       return r.json() as Promise<PlanData>;
     }));

@@ -2,10 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildSurroundings, type CityData } from '../scene/surroundings';
-import { createKeyboardNav } from '../scene/keyboardNav';
-import { createSurfaceZoom } from '../scene/surfaceZoom';
-import * as T from '../scene/textures';
+import { buildSurroundings, createKeyboardNav, createSurfaceZoom, textures as T, type CityData } from '@austial/city3d';
 import { MASSES, GROUND_H, PODIUM_H, ROOF_Y, REFUGE_FLOORS, floorBase } from '../data/layout';
 
 // ---------------------------------------------------------------------------
@@ -431,7 +428,7 @@ export function createCityMap(container: HTMLElement, data: CityData, hooks: Cit
     renderer.render(scene, camera);
   }
   loop();
-  // DEV: target for the verify-3d checker (src/dev/check3d.ts)
+  // DEV: target for the verify-3d checker (@austial/city3d/dev)
   if (import.meta.env.DEV) (window.__check3dTargets ??= new Map()).set('city', () => ({
     scene, camera, renderer, controls, labels: labelLayer, groundY: 0,
     render: () => { controls.update(); updateLabels(); renderer.render(scene, camera); },

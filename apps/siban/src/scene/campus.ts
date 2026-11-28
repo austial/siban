@@ -5,8 +5,8 @@ import {
   REFUGE_FLOORS, SKIP_FLOOR, RESIDENTIAL_FLOORS, UNITS, floorBase,
 } from '../data/layout';
 import { UNIT_TYPES } from '../data/unitTypes';
-import * as T from './textures';
-import { buildSurroundings } from './surroundings';
+import { textures as T } from '@austial/city3d';
+import { buildSurroundings } from '@austial/city3d';
 
 export const CX = SITE.center.x;
 export const CZ = SITE.center.y;

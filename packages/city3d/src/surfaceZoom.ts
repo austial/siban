@@ -76,6 +76,7 @@ export function createSurfaceZoom(o: SurfaceZoomOptions) {
   }
 
   function onWheel(e: WheelEvent) {
+    if (!(e.target instanceof Node) || !dom.contains(e.target)) return;
     e.preventDefault();
     e.stopImmediatePropagation(); // OrbitControls' own wheel zoom is replaced, pinch is kept
     if (!controls.enabled || !controls.enableZoom) return;
@@ -98,7 +99,9 @@ export function createSurfaceZoom(o: SurfaceZoomOptions) {
     pivotToAnchor();
   }
 
-  dom.addEventListener('wheel', onWheel, { passive: false, capture: true });
+  // window capture runs before any listener on the canvas itself (OrbitControls' wheel zoom),
+  // whatever order they were added in
+  window.addEventListener('wheel', onWheel, { passive: false, capture: true });
   dom.addEventListener('touchstart', onTouchStart, { passive: true });
 
   /** move the camera along the anchor ray by a log-distance step (+ = closer); returns false at a limit */
@@ -141,7 +144,7 @@ export function createSurfaceZoom(o: SurfaceZoomOptions) {
     /** forget the anchor (call after a fly-to or view change) */
     reset() { haveAnchor = false; pending = 0; },
     dispose() {
-      dom.removeEventListener('wheel', onWheel, { capture: true });
+      window.removeEventListener('wheel', onWheel, { capture: true });
       dom.removeEventListener('touchstart', onTouchStart);
     },
   };

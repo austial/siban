@@ -1,8 +1,16 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createSurfaceZoom } from '../scene/surfaceZoom';
+import { createSurfaceZoom } from '../surfaceZoom';
+import { DEV } from '../env';
+import type {} from '../checkTarget';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import type { UnitType } from '../data/types';
+/** what the dollhouse needs to know about a home type */
+export interface DollhouseType {
+  id: string;
+  name: string;
+  /** URL of the brochure plan drawing laid on the floor */
+  plan: string;
+}
 import { buildPlanModel, loadPlan, loadPlanTexture, SLAB, WALL_H, type PlanData } from './planModel';
 
 // ---------------------------------------------------------------------------
@@ -23,7 +31,7 @@ export interface InteriorApi {
 
 const SIDE_GAP = 2.4; // gap between the two penthouse levels shown side by side
 
-export function createInterior(container: HTMLElement, type: UnitType): InteriorApi {
+export function createInterior(container: HTMLElement, type: DollhouseType): InteriorApi {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -169,7 +177,7 @@ export function createInterior(container: HTMLElement, type: UnitType): Interior
   camera.position.set(6, 10, 12);
   orbit.update();
 
-  if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__interior = { camera, orbit, render: () => { orbit.update(); renderer.render(scene, camera); } };
+  if (DEV) (window as unknown as Record<string, unknown>).__interior = { camera, orbit, render: () => { orbit.update(); renderer.render(scene, camera); } };
   const v = new THREE.Vector3();
   let raf = 0;
   const clock = new THREE.Clock();
@@ -191,8 +199,8 @@ export function createInterior(container: HTMLElement, type: UnitType): Interior
     }
   }
   loop();
-  // DEV: target for the verify-3d checker (src/dev/check3d.ts)
-  if (import.meta.env.DEV) (window.__check3dTargets ??= new Map()).set('interior', () => ({
+  // DEV: target for the verify-3d checker (@austial/city3d/dev)
+  if (DEV) (window.__check3dTargets ??= new Map()).set('interior', () => ({
     scene, camera, renderer, controls: orbit, labels: labelLayer, groundY: 0,
     render: () => { orbit.update(); renderer.render(scene, camera); },
   }));
@@ -207,7 +215,7 @@ export function createInterior(container: HTMLElement, type: UnitType): Interior
     reset() { frameView(); },
     dispose() {
       disposed = true;
-      if (import.meta.env.DEV) window.__check3dTargets?.delete('interior');
+      if (DEV) window.__check3dTargets?.delete('interior');
       zoom.dispose();
       cancelAnimationFrame(raf);
       ro.disconnect();

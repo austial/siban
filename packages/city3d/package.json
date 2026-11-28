@@ -1,0 +1,39 @@
+{
+  "name": "@austial/city3d",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plain Three.js engine for 3D building sites on a real city map: city surroundings, building explorer, dollhouse, tour, zoom, flights",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./dev": {
+      "source": "./src/dev/index.ts",
+      "types": "./dist/dev/index.d.ts",
+      "default": "./dist/dev/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "three": ">=0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "happy-dom": "^18.0.1",
+    "three": "0.187.0",
+    "tsup": "^8.5.0",
+    "typescript": "5.9",
+    "vitest": "^3.2.0"
+  }
+}

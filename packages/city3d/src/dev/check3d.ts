@@ -1,21 +1,11 @@
 // DEV-only automated checks for the 3D scenes (explorer, GIFT City map, dollhouse).
 // Run from the browser console or a browser tool:  await __check3d.run('explorer')
-// Used by the verify-3d skill (.claude/skills/verify-3d/SKILL.md). Never shipped: every
-// import is behind `import.meta.env.DEV`.
+// Used by the verify-3d skill. Import @austial/city3d/dev only behind `import.meta.env.DEV`,
+// so production builds leave it out.
 import * as THREE from 'three';
 
-export interface CheckTarget {
-  scene: THREE.Scene;
-  camera: THREE.PerspectiveCamera;
-  renderer: THREE.WebGLRenderer;
-  controls?: { minDistance: number; maxDistance: number; maxPolarAngle: number; target: THREE.Vector3 };
-  /** DOM layer holding this scene's HTML labels */
-  labels?: HTMLElement | null;
-  /** height of the walkable ground (m); things wholly below it are flagged unless marked belowGround */
-  groundY?: number;
-  /** draw one frame with everything current (labels placed, animations settled) */
-  render: () => void;
-}
+export type { CheckTarget } from '../checkTarget';
+import type { CheckTarget } from '../checkTarget';
 
 type Issue = { check: string; msg: string; at?: string };
 export interface Report {
@@ -28,7 +18,6 @@ export interface Report {
 
 // Scenes register themselves (DEV only) without importing this module:
 //   (window.__check3dTargets ??= new Map()).set('explorer', () => ({ scene, camera, renderer, render, ... }))
-declare global { interface Window { __check3d?: unknown; __check3dTargets?: Map<string, () => CheckTarget> } }
 const targets = (window.__check3dTargets ??= new Map<string, () => CheckTarget>());
 
 // ---------------------------------------------------------------- text audit
